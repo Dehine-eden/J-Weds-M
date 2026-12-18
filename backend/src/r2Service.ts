@@ -78,7 +78,6 @@ export async function createPresignedUploadBatch(
       Bucket: config.r2Bucket,
       Key: objectKey,
       ContentType: file.contentType,
-      ContentLength: file.sizeBytes,
     });
     const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: config.presignTtlSeconds,

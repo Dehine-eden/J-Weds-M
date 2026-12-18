@@ -31,6 +31,28 @@ const ALLOWED_TYPES = new Set<string>([
   'image/heic',
   'image/heif',
 ]);
+
+const EXTENSION_MIME_MAP: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+};
+
+function resolveImageMime(file: File): string {
+  const rawType = file.type.trim().toLowerCase();
+  if (rawType === 'image/jpg') {
+    return 'image/jpeg';
+  }
+  if (rawType.length > 0) {
+    return rawType;
+  }
+  const ext = file.name.toLowerCase().split('.').pop() ?? '';
+  return EXTENSION_MIME_MAP[ext] ?? 'image/jpeg';
+}
 // #endregion
 
 // #region File, State & Upload Helpers
@@ -69,7 +91,7 @@ function validateNewPhotoBatch(
   }
   const maxBytes = caps.maxFileSizeMb * 1024 * 1024;
   for (const file of incomingFiles) {
-    const mime = (file.type || 'image/jpeg').toLowerCase();
+    const mime = resolveImageMime(file);
     if (!ALLOWED_TYPES.has(mime)) {
       return `Unsupported file "${file.name}". Please choose JPEG, PNG, WebP, GIF, or HEIC images.`;
     }
@@ -99,7 +121,7 @@ async function uploadSelectedFilesSequential(
     honeypot,
     files: photos.map((item) => ({
       fileName: item.file.name,
-      contentType: item.file.type || 'image/jpeg',
+      contentType: resolveImageMime(item.file),
       sizeBytes: item.file.size,
     })),
   });
@@ -209,6 +231,7 @@ function WishSuccessPanel({
 interface WishFormBodyProps {
   headingId: string;
   capabilities: ServerCapabilities;
+  showPasscodeField: boolean;
   guestName: string;
   passcode: string;
   wishMessage: string;
@@ -264,7 +287,7 @@ function WishFormBody(props: WishFormBodyProps) {
         />
       </div>
 
-      {props.capabilities.passcodeRequired && (
+      {props.showPasscodeField && (
         <div className="form-field">
           <label htmlFor="event-passcode">
             Event Passcode <span aria-hidden="true">*</span>
@@ -364,6 +387,7 @@ export function WishUploadForm({
   });
   const [guestName, setGuestName] = useState('');
   const [passcode, setPasscode] = useState(initialPasscode);
+  const [forceShowPasscode, setForceShowPasscode] = useState(false);
   const [wishMessage, setWishMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [photos, setPhotos] = useState<SelectedPhotoItem[]>([]);
@@ -450,11 +474,19 @@ export function WishUploadForm({
       });
       setSuccessInfo({ count: res.uploadedCount ?? uploadedRefs.length });
     } catch (err) {
-      setErrorBanner(formatErrorMessage(err, 'Upload failed. Please try again.'));
+      const msg = formatErrorMessage(err, 'Upload failed. Please try again.');
+      if (msg.toLowerCase().includes('passcode')) {
+        setForceShowPasscode(true);
+      }
+      setErrorBanner(msg);
     } finally {
       setIsSubmitting(false);
     }
   }
+
+  const hasEmbeddedPasscode = initialPasscode.trim().length > 0;
+  const showPasscodeField =
+    capabilities.passcodeRequired && (!hasEmbeddedPasscode || forceShowPasscode);
 
   return (
     <section id="wishes" className="section-card" aria-labelledby={headingId}>
@@ -474,6 +506,7 @@ export function WishUploadForm({
         <WishFormBody
           headingId={headingId}
           capabilities={capabilities}
+          showPasscodeField={showPasscodeField}
           guestName={guestName}
           passcode={passcode}
           wishMessage={wishMessage}

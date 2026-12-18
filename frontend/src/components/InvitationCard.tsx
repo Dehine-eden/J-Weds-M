@@ -91,7 +91,7 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
           </h1>
           <p className="invite-verse">
             Joyfully invite you to share in their love, laughter, and timeless memories as they
-            begin their next chapter together.
+            begin their next chapter together with God.
           </p>
 
           <dl className="invite-details-list">
