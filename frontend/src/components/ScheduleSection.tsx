@@ -1,4 +1,5 @@
 import type { EventDisplayConfig } from '../config/eventConfig';
+import { TibebBand } from './TibebOrnament';
 
 // #region Schedule Timeline Data
 interface ScheduleStep {
@@ -39,8 +40,14 @@ const SCHEDULE_STEPS: ScheduleStep[] = [
 // #region Schedule Component
 export function ScheduleSection({ config }: { config: EventDisplayConfig }) {
   return (
-    <section id="schedule" className="section-card" aria-labelledby="schedule-heading">
+    <section
+      id="schedule"
+      className="section-card"
+      data-reveal=""
+      aria-labelledby="schedule-heading"
+    >
       <div className="section-header">
+        <TibebBand variant="divider" />
         <p className="eyebrow-label">The Celebration</p>
         <h2 id="schedule-heading" className="section-title">
           Wedding Day Timeline

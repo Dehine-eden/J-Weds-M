@@ -1,11 +1,16 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  createMiniPreviewDataUrl,
+  type LocalGuestSubmission,
+} from '../utils/localSubmissions';
+import {
   fetchServerCapabilities,
   requestPresignedUploads,
   submitWishRecord,
   uploadFileToR2WithProgress,
   type ServerCapabilities,
 } from '../utils/uploadClient';
+import { TibebBand } from './TibebOrnament';
 
 // #region Form Types & Constants
 interface SelectedPhotoItem {
@@ -21,6 +26,7 @@ interface WishUploadFormProps {
   defaultPasscodeRequired: boolean;
   initialPasscode: string;
   source: string;
+  onWishSubmitted?: (entry: LocalGuestSubmission) => void;
 }
 
 const ALLOWED_TYPES = new Set<string>([
@@ -147,6 +153,27 @@ async function uploadSelectedFilesSequential(
   return { submissionId: presign.submissionId, uploadedRefs };
 }
 
+async function buildSubmittedSnapshot(
+  id: string,
+  guestName: string,
+  wishMessage: string,
+  photos: SelectedPhotoItem[]
+): Promise<LocalGuestSubmission> {
+  const previews = await Promise.all(
+    photos.map(async (item) => ({
+      name: item.file.name,
+      dataUrl: await createMiniPreviewDataUrl(item.file),
+    }))
+  );
+  return {
+    id,
+    guestName,
+    wishMessage,
+    createdAt: new Date().toISOString(),
+    photos: previews,
+  };
+}
+
 function validateWishBeforeSubmit(
   guestName: string,
   wishMessage: string,
@@ -210,9 +237,11 @@ function PhotoPreviewGrid({
 }
 
 function WishSuccessPanel({
+  submission,
   uploadedCount,
   onReset,
 }: {
+  submission: LocalGuestSubmission;
   uploadedCount: number;
   onReset: () => void;
 }) {
@@ -221,6 +250,30 @@ function WishSuccessPanel({
     <div className="success-panel" role="status" aria-live="polite">
       <h3>Thank you for celebrating with us!</h3>
       <p>Your wish{photoText} have been safely delivered.</p>
+
+      <div className="success-preview-box">
+        <strong>{submission.guestName}</strong>
+        {submission.wishMessage && <p className="guestbook-message">{submission.wishMessage}</p>}
+        {submission.photos.length > 0 && (
+          <div className="my-sent-photos-grid">
+            {submission.photos.map((photo, idx) =>
+              photo.dataUrl ? (
+                <img
+                  key={`${submission.id}-${idx}`}
+                  src={photo.dataUrl}
+                  alt={photo.name}
+                  className="my-sent-thumb"
+                />
+              ) : (
+                <span key={`${submission.id}-${idx}`} className="my-sent-file-pill">
+                  {photo.name}
+                </span>
+              )
+            )}
+          </div>
+        )}
+      </div>
+
       <button type="button" className="btn-primary" onClick={onReset}>
         Send Another Wish or Photo
       </button>
@@ -378,6 +431,7 @@ export function WishUploadForm({
   defaultPasscodeRequired,
   initialPasscode,
   source,
+  onWishSubmitted,
 }: WishUploadFormProps) {
   const headingId = useId();
   const [capabilities, setCapabilities] = useState<ServerCapabilities>({
@@ -395,7 +449,10 @@ export function WishUploadForm({
   photosRef.current = photos;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
-  const [successInfo, setSuccessInfo] = useState<{ count: number } | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{
+    count: number;
+    snapshot: LocalGuestSubmission;
+  } | null>(null);
 
   useEffect(() => {
     fetchServerCapabilities(apiBaseUrl)
@@ -472,7 +529,14 @@ export function WishUploadForm({
         source,
         files: uploadedRefs,
       });
-      setSuccessInfo({ count: res.uploadedCount ?? uploadedRefs.length });
+      const snapshot = await buildSubmittedSnapshot(
+        res.submissionId ?? submissionId ?? crypto.randomUUID(),
+        cleanName,
+        cleanWish,
+        photos
+      );
+      onWishSubmitted?.(snapshot);
+      setSuccessInfo({ count: res.uploadedCount ?? uploadedRefs.length, snapshot });
     } catch (err) {
       const msg = formatErrorMessage(err, 'Upload failed. Please try again.');
       if (msg.toLowerCase().includes('passcode')) {
@@ -489,8 +553,9 @@ export function WishUploadForm({
     capabilities.passcodeRequired && (!hasEmbeddedPasscode || forceShowPasscode);
 
   return (
-    <section id="wishes" className="section-card" aria-labelledby={headingId}>
+    <section id="wishes" className="section-card" data-reveal="" aria-labelledby={headingId}>
       <div className="section-header">
+        <TibebBand variant="divider" />
         <p className="eyebrow-label">Guestbook &amp; Original Photos</p>
         <h2 id={headingId} className="section-title">
           Send Your Wishes &amp; Pictures
@@ -501,7 +566,11 @@ export function WishUploadForm({
       </div>
 
       {successInfo ? (
-        <WishSuccessPanel uploadedCount={successInfo.count} onReset={resetFormForMore} />
+        <WishSuccessPanel
+          submission={successInfo.snapshot}
+          uploadedCount={successInfo.count}
+          onReset={resetFormForMore}
+        />
       ) : (
         <WishFormBody
           headingId={headingId}

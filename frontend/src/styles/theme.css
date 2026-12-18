@@ -37,7 +37,13 @@ body {
   margin: 0;
   line-height: 1.6;
   overflow-x: clip;
-  background: radial-gradient(circle at top center, #f6f1e8 0%, var(--bg-ivory) 65%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(184 148 79 / 0.025) 0 1px,
+      transparent 1px 18px
+    ),
+    radial-gradient(circle at top center, #f6f1e8 0%, var(--bg-ivory) 65%);
 }
 
 .visually-hidden {
@@ -55,16 +61,139 @@ body {
 
 /* #region Animated Envelope & Wax-Seal Intro */
 .intro-overlay {
+  position: relative;
+  overflow: hidden;
   min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: clamp(1rem, 3vw, 2rem);
   background:
-    radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.2), transparent 52%),
-    radial-gradient(circle at 80% 82%, rgb(184 148 79 / 0.16), transparent 55%),
-    linear-gradient(155deg, #243125 0%, var(--olive-deep) 45%, #3d4f3e 100%);
+    radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.24), transparent 52%),
+    radial-gradient(circle at 80% 82%, rgb(140 38 38 / 0.16), transparent 52%),
+    linear-gradient(155deg, #223023 0%, var(--olive-deep) 48%, #3c4e3d 100%);
   color: var(--bg-ivory);
   transition: opacity 0.65s ease-out, transform 0.65s ease-out;
+}
+
+.floating-petals-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.floating-petal {
+  position: absolute;
+  bottom: -24px;
+  border-radius: 75% 15% 75% 15%;
+  background: radial-gradient(circle at 30% 30%, #fbe7a2, #c6973f);
+  opacity: 0;
+}
+
+@keyframes floatAdeyPetal {
+  0% {
+    opacity: 0;
+    transform: translateY(0) translateX(0) rotate(0deg);
+  }
+  15% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-105dvh) translateX(28px) rotate(240deg);
+  }
+}
+
+@keyframes slowCrestSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sliderShimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes sealBeacon {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(198 151 63 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgb(198 151 63 / 0);
+  }
+}
+
+.tibeb-band {
+  width: 100%;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.tibeb-divider {
+  max-width: 240px;
+  margin: 0 auto 0.85rem;
+  border-radius: 999px;
+}
+
+.ethiopian-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.35rem;
+}
+
+.intro-amharic,
+.invite-amharic-blessing {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #8c2626;
+  letter-spacing: 0.04em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .floating-petal {
+    animation-name: floatAdeyPetal;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .ethiopian-crest svg {
+    animation: slowCrestSpin 24s linear infinite;
+  }
+
+  .slide-to-open-shell {
+    overflow: hidden;
+    animation: sealBeacon 2.6s ease-in-out infinite;
+  }
+
+  .slide-to-open-shell::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 244 209 / 0.16),
+      transparent
+    );
+    animation: sliderShimmer 3.2s ease-in-out infinite;
+  }
 }
 
 .intro-overlay.is-opening {
@@ -107,7 +236,7 @@ body {
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: 0.75rem;
+  overflow: hidden;
   border-radius: 28px;
   background:
     radial-gradient(circle at top center, rgb(255 255 255 / 0.85), transparent 65%),
@@ -121,7 +250,8 @@ body {
 }
 
 .envelope-inner-frame {
-  padding: clamp(2.5rem, 5vw, 3.25rem) clamp(1.25rem, 4vw, 2.25rem) clamp(1.75rem, 4vw, 2.35rem);
+  margin: 0.75rem;
+  padding: clamp(2rem, 4.5vw, 2.75rem) clamp(1.2rem, 4vw, 2.15rem) clamp(1.5rem, 3.5vw, 2rem);
   border-radius: 20px;
   border: 1px solid rgb(184 148 79 / 0.38);
 }
@@ -373,8 +503,45 @@ body {
     animation: weddingFolioReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
   }
 
-  .page-reveal-enter .section-card:not(.invitation-hero) {
-    animation: weddingRiseFade 0.7s ease-out 0.22s both;
+  .page-reveal-enter .hero-portrait-img {
+    animation: heroSoftBreath 14s ease-in-out infinite alternate;
+  }
+
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(26px);
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-reveal='true'],
+  [data-reveal][data-visible='true'] {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .timeline-item,
+  .gallery-card,
+  .guestbook-card {
+    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+  }
+
+  .timeline-item:hover,
+  .gallery-card:hover,
+  .guestbook-card:hover {
+    transform: translateY(-3px);
+    border-color: rgb(198 151 63 / 0.65);
+    box-shadow: 0 12px 26px rgb(47 62 48 / 0.1);
+  }
+}
+
+@keyframes heroSoftBreath {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
   }
 }
 
@@ -466,12 +633,23 @@ body {
 }
 
 .invitation-hero {
+  overflow: hidden;
+  padding-top: 0;
   background:
-    radial-gradient(circle at 15% 15%, rgb(224 190 123 / 0.14), transparent 50%),
+    radial-gradient(circle at 15% 15%, rgb(224 190 123 / 0.16), transparent 50%),
     linear-gradient(180deg, #ffffff 0%, #fcf9f3 100%);
-  border: 1px solid rgb(184 148 79 / 0.5);
+  border: 1px solid rgb(184 148 79 / 0.55);
   outline: 1px solid rgb(184 148 79 / 0.22);
   outline-offset: clamp(-10px, -1.5vw, -6px);
+}
+
+.invitation-hero > .tibeb-band {
+  margin-inline: calc(-1 * clamp(1.25rem, 3.5vw, 2.5rem));
+  width: calc(100% + 2 * clamp(1.25rem, 3.5vw, 2.5rem));
+}
+
+.invitation-hero .invitation-grid {
+  padding-top: clamp(1.25rem, 3vw, 2rem);
 }
 
 .invite-crest-ornament {
@@ -1153,6 +1331,110 @@ a:focus-visible {
   margin: 0 0 0.5rem;
   font-family: var(--font-display);
   font-size: 1.8rem;
+}
+
+.success-preview-box {
+  margin: 1rem auto 1.35rem;
+  padding: 1rem;
+  max-width: 520px;
+  border-radius: 14px;
+  border: 1px solid rgb(31 92 58 / 0.25);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.my-sent-list,
+.guestbook-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+@media (min-width: 680px) {
+  .guestbook-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.my-sent-card,
+.guestbook-card {
+  padding: 1rem 1.15rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-ivory);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.guestbook-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.guestbook-card-head strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--olive-deep);
+}
+
+.guestbook-card-head span {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.guestbook-message {
+  margin: 0;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.guestbook-photo-badge {
+  align-self: flex-start;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: var(--olive-soft);
+  color: var(--olive-deep);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.my-sent-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 0.5rem;
+}
+
+.my-sent-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+
+.my-sent-file-pill {
+  padding: 0.35rem 0.65rem;
+  border-radius: 10px;
+  background: var(--bg-cream);
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guestbook-empty {
+  text-align: center;
+  color: var(--ink-muted);
+  margin: 0.5rem 0;
 }
 
 .submit-wish-btn {

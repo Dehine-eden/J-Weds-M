@@ -35,6 +35,14 @@ export interface WishSubmitResponse {
   uploadedCount?: number;
   error?: string;
 }
+
+export interface PublicWishItem {
+  submissionId: string;
+  guestName: string;
+  wishMessage: string;
+  createdAt: string;
+  photoCount: number;
+}
 // #endregion
 
 // #region API & Presigned R2 Upload Helpers
@@ -48,6 +56,15 @@ export async function fetchServerCapabilities(apiBaseUrl: string): Promise<Serve
     throw new Error('Unable to reach server status endpoint.');
   }
   return (await response.json()) as ServerCapabilities;
+}
+
+export async function fetchPublicWishes(apiBaseUrl: string): Promise<PublicWishItem[]> {
+  const response = await fetch(buildApiUrl(apiBaseUrl, '/api/wishes'));
+  if (!response.ok) {
+    throw new Error('Unable to load guestbook wishes.');
+  }
+  const data = (await response.json()) as { ok: boolean; wishes?: PublicWishItem[] };
+  return Array.isArray(data.wishes) ? data.wishes : [];
 }
 
 export async function requestPresignedUploads(

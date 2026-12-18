@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { EthiopianCrest, FloatingPetals, TibebBand } from './TibebOrnament';
 
 // #region Component Props & Constants
 interface EnvelopeIntroProps {
@@ -113,32 +114,22 @@ export function EnvelopeIntro({
       className={opening ? 'intro-overlay is-opening' : 'intro-overlay'}
       aria-label="Wedding invitation cover"
     >
+      <FloatingPetals />
+
       <div className="envelope-stage">
         <div className="envelope-flap" aria-hidden="true" />
 
         <div className="envelope-card">
+          <TibebBand variant="card" />
+
           <div className="envelope-inner-frame">
-            <div className="envelope-botanical intro-stagger-1" aria-hidden="true">
-              <svg viewBox="0 0 180 48" width="180" height="48" fill="none">
-                <path
-                  d="M18 30C44 30 66 20 90 10C114 20 136 30 162 30"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M48 24C44 15 52 10 58 16C54 21 51 23 48 24ZM132 24C136 15 128 10 122 16C126 21 129 23 132 24Z"
-                  fill="currentColor"
-                  fillOpacity="0.38"
-                />
-                <path
-                  d="M68 18C66 11 72 7 77 12C74 16 71 17 68 18ZM112 18C114 11 108 7 103 12C106 16 109 17 112 18Z"
-                  fill="#b8944f"
-                  fillOpacity="0.55"
-                />
-                <circle cx="90" cy="10" r="3" fill="#b8944f" />
-              </svg>
+            <div className="intro-stagger-1">
+              <EthiopianCrest />
             </div>
+
+            <p className="intro-amharic intro-stagger-1" lang="am">
+              {isQrArrival ? 'እንኳን በሰላም መጡ' : 'እንኳን አብሮ አደረሰን'}
+            </p>
 
             <p className="intro-kicker intro-stagger-1">
               {isQrArrival ? 'Welcome to Our Celebration' : 'Save the Date & Wedding Invitation'}
@@ -159,6 +150,8 @@ export function EnvelopeIntro({
               </button>
             </div>
           </div>
+
+          <TibebBand variant="card" />
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
+import { GuestbookSection } from './components/GuestbookSection';
 import { InvitationCard } from './components/InvitationCard';
 import { PhotoGallery } from './components/PhotoGallery';
 import { ScheduleSection } from './components/ScheduleSection';
@@ -10,6 +11,12 @@ import {
   type GalleryManifest,
 } from './config/eventConfig';
 import manifestJson from './data/galleryManifest.json';
+import {
+  loadLocalSubmissions,
+  saveLocalSubmission,
+  type LocalGuestSubmission,
+} from './utils/localSubmissions';
+import { useScrollReveal } from './utils/scrollReveal';
 
 // #region App Shell Component
 const galleryManifest = manifestJson as GalleryManifest;
@@ -19,6 +26,17 @@ export function App() {
   const launchParams = useMemo(() => readQrLaunchParams(), []);
   const isQrArrival = launchParams.source === 'qr';
   const [introOpen, setIntroOpen] = useState(true);
+  const [mySubmissions, setMySubmissions] = useState<LocalGuestSubmission[]>(() =>
+    loadLocalSubmissions()
+  );
+  const [guestbookRefreshTick, setGuestbookRefreshTick] = useState(0);
+
+  useScrollReveal(!introOpen);
+
+  function handleWishSubmitted(entry: LocalGuestSubmission): void {
+    setMySubmissions(saveLocalSubmission(entry));
+    setGuestbookRefreshTick((tick) => tick + 1);
+  }
 
   if (introOpen) {
     return (
@@ -41,6 +59,7 @@ export function App() {
           <a href="#invitation">Invitation</a>
           <a href="#schedule">Schedule</a>
           <a href="#gallery">Photos</a>
+          <a href="#guestbook">Guestbook</a>
           <a href="#wishes" className="nav-cta">
             Send Wishes
           </a>
@@ -56,6 +75,12 @@ export function App() {
           defaultPasscodeRequired={config.requirePasscode}
           initialPasscode={launchParams.code}
           source={launchParams.source}
+          onWishSubmitted={handleWishSubmitted}
+        />
+        <GuestbookSection
+          apiBaseUrl={config.apiBaseUrl}
+          mySubmissions={mySubmissions}
+          refreshTick={guestbookRefreshTick}
         />
       </main>
 
@@ -63,7 +88,7 @@ export function App() {
         <p>
           {config.coupleNames} · {config.eventDateDisplay}
         </p>
-        <p className="footer-sub">Crafted by Dehine for our celebration · Original photos archived safely</p>
+        <p className="footer-sub">Crafted for our celebration · Original photos archived safely</p>
       </footer>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { EventDisplayConfig, GalleryManifest } from '../config/eventConfig';
 import { downloadWeddingIcs } from '../utils/calendar';
+import { EthiopianCrest, TibebBand } from './TibebOrnament';
 
 // #region Countdown Helpers
 interface CountdownParts {
@@ -52,6 +53,7 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
 
   return (
     <section id="invitation" className="section-card invitation-hero" aria-labelledby="invite-heading">
+      <TibebBand variant="card" />
       <div className="invitation-grid">
         <div className="hero-portrait-frame">
           <img
@@ -74,17 +76,11 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
             <p className="qr-welcome-pill">Scanned at the Celebration · Welcome</p>
           )}
           <div className="invite-crest-ornament" aria-hidden="true">
-            <svg viewBox="0 0 140 24" width="140" height="24" fill="none">
-              <path d="M8 12H54M86 12H132" stroke="#b8944f" strokeWidth="1" strokeOpacity="0.7" />
-              <path
-                d="M70 4L76 12L70 20L64 12Z"
-                fill="#b8944f"
-                fillOpacity="0.25"
-                stroke="#b8944f"
-                strokeWidth="1"
-              />
-            </svg>
+            <EthiopianCrest />
           </div>
+          <p className="invite-amharic-blessing" lang="am">
+            በሰላም እና በፍቅር • ዘላለማዊ ፍቅር
+          </p>
           <p className="eyebrow-label">Together With Their Families</p>
           <h1 id="invite-heading" className="couple-headline">
             {config.coupleNames}

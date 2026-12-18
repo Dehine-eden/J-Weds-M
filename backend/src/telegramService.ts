@@ -88,12 +88,16 @@ function formatWishHtml(payload: TelegramSubmissionPayload): string {
       ? `\n\n<i>Attached original photos: ${payload.files.length}</i>`
       : '';
 
+  const wishLine = safeWish
+    ? `<b>Wished:</b> ${safeWish}`
+    : '<i>(Memory shared without text)</i>';
+
   return [
     `<b>New Wedding Wish</b>`,
     `<b>From:</b> ${safeName}`,
     `<b>Source:</b> ${safeSource}`,
     ``,
-    safeWish || '<i>(Memory shared without text)</i>',
+    wishLine,
   ]
     .join('\n')
     .slice(0, 3900)

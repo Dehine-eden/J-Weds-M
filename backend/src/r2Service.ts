@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -39,6 +40,14 @@ export interface WishBackupRecord {
   source: string;
   createdAt: string;
   files: VerifiedR2File[];
+}
+
+export interface PublicWishEntry {
+  submissionId: string;
+  guestName: string;
+  wishMessage: string;
+  createdAt: string;
+  photoCount: number;
 }
 // #endregion
 
@@ -198,5 +207,76 @@ export async function saveWishBackupJson(
       ContentType: 'application/json',
     })
   );
+  invalidatePublicWishesCache();
+}
+
+let cachedWishes: { expiresAt: number; items: PublicWishEntry[] } | null = null;
+const WISH_CACHE_TTL_MS = 15_000;
+
+export function invalidatePublicWishesCache(): void {
+  cachedWishes = null;
+}
+
+async function readSinglePublicWish(
+  client: S3Client,
+  bucket: string,
+  key: string
+): Promise<PublicWishEntry | null> {
+  try {
+    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!res.Body) {
+      return null;
+    }
+    const text = await res.Body.transformToString();
+    const parsed = JSON.parse(text) as Partial<WishBackupRecord>;
+    if (!parsed.submissionId || !parsed.guestName) {
+      return null;
+    }
+    return {
+      submissionId: parsed.submissionId,
+      guestName: parsed.guestName,
+      wishMessage: typeof parsed.wishMessage === 'string' ? parsed.wishMessage : '',
+      createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : '',
+      photoCount: Array.isArray(parsed.files) ? parsed.files.length : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lists recent guestbook wishes from S3/B2 JSON records with a short 15s cache
+ * to minimize Class B read operations during reception traffic bursts.
+ */
+export async function listRecentPublicWishes(
+  client: S3Client,
+  bucket: string,
+  limit = 30
+): Promise<PublicWishEntry[]> {
+  if (cachedWishes && Date.now() < cachedWishes.expiresAt) {
+    return cachedWishes.items;
+  }
+
+  const listRes = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: 'wishes/',
+      MaxKeys: 200,
+    })
+  );
+
+  const sortedKeys = (listRes.Contents ?? [])
+    .filter((obj) => typeof obj.Key === 'string' && obj.Key.endsWith('.json'))
+    .sort((a, b) => (b.LastModified?.getTime() ?? 0) - (a.LastModified?.getTime() ?? 0))
+    .slice(0, limit)
+    .map((obj) => obj.Key as string);
+
+  const loaded = await Promise.all(
+    sortedKeys.map((key) => readSinglePublicWish(client, bucket, key))
+  );
+  const items = loaded.filter((entry): entry is PublicWishEntry => entry !== null);
+
+  cachedWishes = { expiresAt: Date.now() + WISH_CACHE_TTL_MS, items };
+  return items;
 }
 // #endregion

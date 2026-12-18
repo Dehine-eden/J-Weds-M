@@ -8,6 +8,7 @@ import { loadConfig, type AppConfig } from './config.js';
 import {
   createPresignedUploadBatch,
   createR2Client,
+  listRecentPublicWishes,
   saveWishBackupJson,
   verifyR2UploadedFile,
   type PresignFileRequest,
@@ -227,7 +228,7 @@ async function buildServer() {
     origin: config.allowedOrigin ? [config.allowedOrigin] : true,
     methods: ['GET', 'POST', 'OPTIONS'],
   });
-  await app.register(rateLimit, { max: 25, timeWindow: '15 minutes' });
+  await app.register(rateLimit, { max: 120, timeWindow: '15 minutes' });
 
   app.get('/api/health', async () => ({
     status: 'ok',
@@ -236,11 +237,26 @@ async function buildServer() {
     maxFileSizeMb: Math.floor(config.maxFileSizeBytes / (1024 * 1024)),
   }));
 
-  app.post('/api/uploads/presign', (req: FastifyRequest<{ Body: PresignRequestBody }>, reply) =>
-    handlePresignRoute(ctx, req, reply)
+  app.get('/api/wishes', async (request, reply) => {
+    try {
+      const wishes = await listRecentPublicWishes(ctx.r2Client, ctx.config.r2Bucket, 30);
+      return reply.code(200).send({ ok: true, wishes });
+    } catch (err) {
+      request.log.error(err);
+      return reply.code(502).send({ ok: false, error: 'Unable to load guestbook wishes.' });
+    }
+  });
+
+  app.post(
+    '/api/uploads/presign',
+    { config: { rateLimit: { max: 25, timeWindow: '15 minutes' } } },
+    (req: FastifyRequest<{ Body: PresignRequestBody }>, reply) => handlePresignRoute(ctx, req, reply)
   );
-  app.post('/api/wishes', (req: FastifyRequest<{ Body: CreateWishBody }>, reply) =>
-    handleCreateWishRoute(ctx, req, reply)
+  app.post(
+    '/api/wishes',
+    { config: { rateLimit: { max: 25, timeWindow: '15 minutes' } } },
+    (req: FastifyRequest<{ Body: CreateWishBody }>, reply) =>
+      handleCreateWishRoute(ctx, req, reply)
   );
 
   return { app, config };

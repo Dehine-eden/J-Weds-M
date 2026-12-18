@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import { LightboxDialog } from './LightboxDialog';
+import { TibebBand } from './TibebOrnament';
 
 // #region Gallery Types & Constants
 type ChapterFilter = 'all' | 'photoshoot' | 'memories';
@@ -37,8 +38,14 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
   }
 
   return (
-    <section id="gallery" className="section-card" aria-labelledby="gallery-heading">
+    <section
+      id="gallery"
+      className="section-card"
+      data-reveal=""
+      aria-labelledby="gallery-heading"
+    >
       <div className="section-header">
+        <TibebBand variant="divider" />
         <p className="eyebrow-label">Our Journey in Frames</p>
         <h2 id="gallery-heading" className="section-title">
           Photoshoot &amp; Memorable Moments
