@@ -57,30 +57,112 @@ body {
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: clamp(1rem, 3vw, 2rem);
   background:
-    radial-gradient(circle at 20% 20%, rgb(184 148 79 / 0.14), transparent 55%),
-    linear-gradient(160deg, var(--olive-deep) 0%, #3d4f3e 55%, #283529 100%);
+    radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.2), transparent 52%),
+    radial-gradient(circle at 80% 82%, rgb(184 148 79 / 0.16), transparent 55%),
+    linear-gradient(155deg, #243125 0%, var(--olive-deep) 45%, #3d4f3e 100%);
   color: var(--bg-ivory);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  transition: opacity 0.65s ease-out, transform 0.65s ease-out;
 }
 
 .intro-overlay.is-opening {
   opacity: 0;
   @media (prefers-reduced-motion: no-preference) {
-    transform: scale(1.03);
+    transform: scale(1.04);
+  }
+}
+
+.envelope-stage {
+  position: relative;
+  width: min(100%, 476px);
+  perspective: 1100px;
+}
+
+.envelope-flap {
+  position: absolute;
+  inset-inline: 18px;
+  top: -2px;
+  height: 78px;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 22px 22px 0 0;
+  clip-path: polygon(0 0, 100% 0, 50% 92%);
+  background: linear-gradient(180deg, #e9dfd0 0%, #f5efe5 100%);
+  border-top: 2px solid rgb(184 148 79 / 0.55);
+  box-shadow: 0 10px 24px rgb(20 30 22 / 0.14);
+  transform-origin: top center;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.intro-overlay.is-opening .envelope-flap {
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    transform: rotateX(155deg);
   }
 }
 
 .envelope-card {
-  width: min(100%, 460px);
-  padding: clamp(2rem, 5vw, 3.25rem) clamp(1.5rem, 4vw, 2.5rem);
-  border-radius: 26px;
-  background: linear-gradient(180deg, #fcfaf6 0%, var(--bg-cream) 100%);
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top center, rgb(255 255 255 / 0.85), transparent 65%),
+    linear-gradient(180deg, #fdfbf7 0%, var(--bg-cream) 100%);
   color: var(--ink-primary);
-  border: 1px solid rgb(184 148 79 / 0.45);
-  box-shadow: 0 28px 65px rgb(10 16 11 / 0.35);
+  border: 1px solid rgb(184 148 79 / 0.55);
+  box-shadow:
+    0 32px 72px rgb(8 14 9 / 0.42),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
   text-align: center;
+}
+
+.envelope-inner-frame {
+  padding: clamp(2.5rem, 5vw, 3.25rem) clamp(1.25rem, 4vw, 2.25rem) clamp(1.75rem, 4vw, 2.35rem);
+  border-radius: 20px;
+  border: 1px solid rgb(184 148 79 / 0.38);
+}
+
+.intro-gold-divider {
+  width: 84px;
+  height: 1px;
+  margin: 0.75rem auto 0.6rem;
+  background: linear-gradient(90deg, transparent, var(--gold-champagne), transparent);
+}
+
+@keyframes weddingRiseFade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .envelope-stage {
+    animation: weddingRiseFade 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .intro-stagger-1 {
+    animation: weddingRiseFade 0.6s ease-out 0.12s both;
+  }
+
+  .intro-stagger-2 {
+    animation: weddingRiseFade 0.6s ease-out 0.24s both;
+  }
+
+  .intro-stagger-3 {
+    animation: weddingRiseFade 0.6s ease-out 0.36s both;
+  }
+
+  .intro-stagger-4 {
+    animation: weddingRiseFade 0.6s ease-out 0.48s both;
+  }
 }
 
 .envelope-botanical {
@@ -267,6 +349,33 @@ body {
   flex-direction: column;
 }
 
+@keyframes weddingFolioReveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    clip-path: inset(0 0 8% 0 round 22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0 round 0px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-reveal-enter .sticky-nav {
+    animation: weddingRiseFade 0.55s ease-out both;
+  }
+
+  .page-reveal-enter .invitation-hero {
+    animation: weddingFolioReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  }
+
+  .page-reveal-enter .section-card:not(.invitation-hero) {
+    animation: weddingRiseFade 0.7s ease-out 0.22s both;
+  }
+}
+
 .sticky-nav {
   position: sticky;
   top: 0;
@@ -327,11 +436,26 @@ body {
 }
 
 .section-card {
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(circle at top right, rgb(224 190 123 / 0.08), transparent 45%),
+    var(--surface-card);
+  border: 1px solid rgb(184 148 79 / 0.32);
   border-radius: var(--radius-card);
   padding: clamp(1.25rem, 3.5vw, 2.5rem);
   box-shadow: var(--shadow-soft);
+}
+
+.invitation-hero {
+  background:
+    radial-gradient(circle at 15% 15%, rgb(224 190 123 / 0.14), transparent 50%),
+    linear-gradient(180deg, #ffffff 0%, #fcf9f3 100%);
+  border: 1px solid rgb(184 148 79 / 0.5);
+  outline: 1px solid rgb(184 148 79 / 0.22);
+  outline-offset: -10px;
+}
+
+.invite-crest-ornament {
+  margin-bottom: 0.35rem;
 }
 
 .section-header {

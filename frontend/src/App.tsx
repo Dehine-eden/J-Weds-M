@@ -34,7 +34,7 @@ export function App() {
   }
 
   return (
-    <div className="page-shell">
+    <div className="page-shell page-reveal-enter">
       <header className="sticky-nav" aria-label="Quick navigation">
         <span className="nav-monogram">{config.monogram}</span>
         <nav className="nav-links">

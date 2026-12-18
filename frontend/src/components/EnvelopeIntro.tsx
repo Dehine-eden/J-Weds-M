@@ -113,39 +113,52 @@ export function EnvelopeIntro({
       className={opening ? 'intro-overlay is-opening' : 'intro-overlay'}
       aria-label="Wedding invitation cover"
     >
-      <div className="envelope-card">
-        <div className="envelope-botanical" aria-hidden="true">
-          <svg viewBox="0 0 120 40" width="120" height="40" fill="none">
-            <path
-              d="M12 24C28 24 42 18 60 10C78 18 92 24 108 24"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <path
-              d="M36 19C34 12 39 8 44 12C40 16 38 18 36 19ZM84 19C86 12 81 8 76 12C80 16 82 18 84 19Z"
-              fill="currentColor"
-              fillOpacity="0.35"
-            />
-          </svg>
-        </div>
+      <div className="envelope-stage">
+        <div className="envelope-flap" aria-hidden="true" />
 
-        <p className="intro-kicker">
-          {isQrArrival ? 'Welcome to Our Celebration' : 'Save the Date & Wedding Invitation'}
-        </p>
+        <div className="envelope-card">
+          <div className="envelope-inner-frame">
+            <div className="envelope-botanical intro-stagger-1" aria-hidden="true">
+              <svg viewBox="0 0 180 48" width="180" height="48" fill="none">
+                <path
+                  d="M18 30C44 30 66 20 90 10C114 20 136 30 162 30"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M48 24C44 15 52 10 58 16C54 21 51 23 48 24ZM132 24C136 15 128 10 122 16C126 21 129 23 132 24Z"
+                  fill="currentColor"
+                  fillOpacity="0.38"
+                />
+                <path
+                  d="M68 18C66 11 72 7 77 12C74 16 71 17 68 18ZM112 18C114 11 108 7 103 12C106 16 109 17 112 18Z"
+                  fill="#b8944f"
+                  fillOpacity="0.55"
+                />
+                <circle cx="90" cy="10" r="3" fill="#b8944f" />
+              </svg>
+            </div>
 
-        <h1 className="intro-monogram">{monogram}</h1>
-        <p className="intro-names">{coupleNames}</p>
-        <p className="intro-meta">
-          {dateDisplay} · {venueCity}
-        </p>
+            <p className="intro-kicker intro-stagger-1">
+              {isQrArrival ? 'Welcome to Our Celebration' : 'Save the Date & Wedding Invitation'}
+            </p>
 
-        <div className="intro-actions">
-          <SlideToOpenControl opening={opening} onUnlock={() => setOpening(true)} />
+            <h1 className="intro-monogram intro-stagger-2">{monogram}</h1>
+            <p className="intro-names intro-stagger-2">{coupleNames}</p>
+            <div className="intro-gold-divider intro-stagger-3" aria-hidden="true" />
+            <p className="intro-meta intro-stagger-3">
+              {dateDisplay} · {venueCity}
+            </p>
 
-          <button type="button" className="ghost-skip-btn" onClick={onOpened}>
-            Skip intro
-          </button>
+            <div className="intro-actions intro-stagger-4">
+              <SlideToOpenControl opening={opening} onUnlock={() => setOpening(true)} />
+
+              <button type="button" className="ghost-skip-btn" onClick={onOpened}>
+                Skip intro
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
