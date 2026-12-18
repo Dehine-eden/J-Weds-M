@@ -43,6 +43,14 @@ export interface PublicWishItem {
   createdAt: string;
   photoCount: number;
 }
+
+export interface PaginatedWishesResponse {
+  wishes: PublicWishItem[];
+  page: number;
+  limit: number;
+  totalCount: number;
+  totalPages: number;
+}
 // #endregion
 
 // #region API & Presigned R2 Upload Helpers
@@ -58,13 +66,24 @@ export async function fetchServerCapabilities(apiBaseUrl: string): Promise<Serve
   return (await response.json()) as ServerCapabilities;
 }
 
-export async function fetchPublicWishes(apiBaseUrl: string): Promise<PublicWishItem[]> {
-  const response = await fetch(buildApiUrl(apiBaseUrl, '/api/wishes'));
+export async function fetchPublicWishes(
+  apiBaseUrl: string,
+  page = 1,
+  limit = 6
+): Promise<PaginatedWishesResponse> {
+  const path = `/api/wishes?page=${page}&limit=${limit}`;
+  const response = await fetch(buildApiUrl(apiBaseUrl, path));
   if (!response.ok) {
     throw new Error('Unable to load guestbook wishes.');
   }
-  const data = (await response.json()) as { ok: boolean; wishes?: PublicWishItem[] };
-  return Array.isArray(data.wishes) ? data.wishes : [];
+  const data = (await response.json()) as Partial<PaginatedWishesResponse> & { ok: boolean };
+  return {
+    wishes: Array.isArray(data.wishes) ? data.wishes : [],
+    page: typeof data.page === 'number' ? data.page : page,
+    limit: typeof data.limit === 'number' ? data.limit : limit,
+    totalCount: typeof data.totalCount === 'number' ? data.totalCount : 0,
+    totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
+  };
 }
 
 export async function requestPresignedUploads(

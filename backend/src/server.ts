@@ -8,7 +8,7 @@ import { loadConfig, type AppConfig } from './config.js';
 import {
   createPresignedUploadBatch,
   createR2Client,
-  listRecentPublicWishes,
+  listPaginatedPublicWishes,
   saveWishBackupJson,
   verifyR2UploadedFile,
   type PresignFileRequest,
@@ -45,6 +45,11 @@ interface CreateWishBody {
     objectKey?: unknown;
     originalName?: unknown;
   }>;
+}
+
+interface WishesQuery {
+  page?: string;
+  limit?: string;
 }
 
 interface RouteContext {
@@ -211,6 +216,39 @@ async function handleCreateWishRoute(
     return reply.code(502).send({ ok: false, error: message });
   }
 }
+function parsePositiveQueryInt(raw: string | undefined, fallback: number): number {
+  if (!raw) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
+async function handleListWishesRoute(
+  ctx: RouteContext,
+  request: FastifyRequest<{ Querystring: WishesQuery }>,
+  reply: FastifyReply
+) {
+  const page = parsePositiveQueryInt(request.query?.page, 1);
+  const limit = parsePositiveQueryInt(request.query?.limit, 6);
+  try {
+    const result = await listPaginatedPublicWishes(ctx.r2Client, ctx.config.r2Bucket, page, limit);
+    return reply.code(200).send({
+      ok: true,
+      wishes: result.items,
+      page: result.page,
+      limit: result.limit,
+      totalCount: result.totalCount,
+      totalPages: result.totalPages,
+    });
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ ok: false, error: 'Unable to load guestbook wishes.' });
+  }
+}
 // #endregion
 
 // #region Server Bootstrap
@@ -237,15 +275,9 @@ async function buildServer() {
     maxFileSizeMb: Math.floor(config.maxFileSizeBytes / (1024 * 1024)),
   }));
 
-  app.get('/api/wishes', async (request, reply) => {
-    try {
-      const wishes = await listRecentPublicWishes(ctx.r2Client, ctx.config.r2Bucket, 30);
-      return reply.code(200).send({ ok: true, wishes });
-    } catch (err) {
-      request.log.error(err);
-      return reply.code(502).send({ ok: false, error: 'Unable to load guestbook wishes.' });
-    }
-  });
+  app.get('/api/wishes', (req: FastifyRequest<{ Querystring: WishesQuery }>, reply) =>
+    handleListWishesRoute(ctx, req, reply)
+  );
 
   app.post(
     '/api/uploads/presign',

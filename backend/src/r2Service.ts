@@ -49,6 +49,14 @@ export interface PublicWishEntry {
   createdAt: string;
   photoCount: number;
 }
+
+export interface PaginatedWishesResult {
+  items: PublicWishEntry[];
+  page: number;
+  limit: number;
+  totalCount: number;
+  totalPages: number;
+}
 // #endregion
 
 // #region R2 Client & Presign Helpers
@@ -210,11 +218,13 @@ export async function saveWishBackupJson(
   invalidatePublicWishesCache();
 }
 
-let cachedWishes: { expiresAt: number; items: PublicWishEntry[] } | null = null;
+let cachedWishKeys: { expiresAt: number; keys: string[] } | null = null;
+const wishEntryCache = new Map<string, PublicWishEntry>();
 const WISH_CACHE_TTL_MS = 15_000;
+const MAX_ENTRY_CACHE_SIZE = 300;
 
 export function invalidatePublicWishesCache(): void {
-  cachedWishes = null;
+  cachedWishKeys = null;
 }
 
 async function readSinglePublicWish(
@@ -222,6 +232,11 @@ async function readSinglePublicWish(
   bucket: string,
   key: string
 ): Promise<PublicWishEntry | null> {
+  const cached = wishEntryCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
   try {
     const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     if (!res.Body) {
@@ -232,51 +247,68 @@ async function readSinglePublicWish(
     if (!parsed.submissionId || !parsed.guestName) {
       return null;
     }
-    return {
+    const entry: PublicWishEntry = {
       submissionId: parsed.submissionId,
       guestName: parsed.guestName,
       wishMessage: typeof parsed.wishMessage === 'string' ? parsed.wishMessage : '',
       createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : '',
       photoCount: Array.isArray(parsed.files) ? parsed.files.length : 0,
     };
+    if (wishEntryCache.size >= MAX_ENTRY_CACHE_SIZE) {
+      wishEntryCache.clear();
+    }
+    wishEntryCache.set(key, entry);
+    return entry;
   } catch {
     return null;
   }
 }
 
-/**
- * Lists recent guestbook wishes from S3/B2 JSON records with a short 15s cache
- * to minimize Class B read operations during reception traffic bursts.
- */
-export async function listRecentPublicWishes(
-  client: S3Client,
-  bucket: string,
-  limit = 30
-): Promise<PublicWishEntry[]> {
-  if (cachedWishes && Date.now() < cachedWishes.expiresAt) {
-    return cachedWishes.items;
+async function getSortedWishKeys(client: S3Client, bucket: string): Promise<string[]> {
+  if (cachedWishKeys && Date.now() < cachedWishKeys.expiresAt) {
+    return cachedWishKeys.keys;
   }
 
   const listRes = await client.send(
     new ListObjectsV2Command({
       Bucket: bucket,
       Prefix: 'wishes/',
-      MaxKeys: 200,
+      MaxKeys: 1000,
     })
   );
 
-  const sortedKeys = (listRes.Contents ?? [])
+  const keys = (listRes.Contents ?? [])
     .filter((obj) => typeof obj.Key === 'string' && obj.Key.endsWith('.json'))
     .sort((a, b) => (b.LastModified?.getTime() ?? 0) - (a.LastModified?.getTime() ?? 0))
-    .slice(0, limit)
     .map((obj) => obj.Key as string);
 
+  cachedWishKeys = { expiresAt: Date.now() + WISH_CACHE_TTL_MS, keys };
+  return keys;
+}
+
+/**
+ * Returns server-side paginated guestbook wishes from S3/B2 JSON records,
+ * reading only the requested page slice and caching immutable entries.
+ */
+export async function listPaginatedPublicWishes(
+  client: S3Client,
+  bucket: string,
+  requestedPage: number,
+  requestedLimit: number
+): Promise<PaginatedWishesResult> {
+  const limit = Math.min(20, Math.max(1, requestedLimit));
+  const sortedKeys = await getSortedWishKeys(client, bucket);
+  const totalCount = sortedKeys.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const start = (page - 1) * limit;
+  const pageKeys = sortedKeys.slice(start, start + limit);
+
   const loaded = await Promise.all(
-    sortedKeys.map((key) => readSinglePublicWish(client, bucket, key))
+    pageKeys.map((key) => readSinglePublicWish(client, bucket, key))
   );
   const items = loaded.filter((entry): entry is PublicWishEntry => entry !== null);
 
-  cachedWishes = { expiresAt: Date.now() + WISH_CACHE_TTL_MS, items };
-  return items;
+  return { items, page, limit, totalCount, totalPages };
 }
 // #endregion

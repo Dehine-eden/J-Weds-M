@@ -128,7 +128,7 @@ export function EnvelopeIntro({
             </div>
 
             <p className="intro-amharic intro-stagger-1" lang="am">
-              {isQrArrival ? 'እንኳን በሰላም መጡ' : 'እንኳን አብሮ አደረሰን'}
+              {isQrArrival ? 'የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል </n> We are so glad you are here to share in our joy' : 'በዚህ ልዩ ቀን ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን </n> Thank you for being here with us on this special day'}
             </p>
 
             <p className="intro-kicker intro-stagger-1">

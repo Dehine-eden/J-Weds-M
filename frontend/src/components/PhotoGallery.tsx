@@ -1,23 +1,153 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
-// #region Gallery Types & Constants
+// #region Album Types & Helpers
 type ChapterFilter = 'all' | 'photoshoot' | 'memories';
-
-const PAGE_SIZE = 6;
+type SlideDirection = 'next' | 'prev';
 
 interface PhotoGalleryProps {
   items: GalleryItem[];
 }
+
+function stepAlbumIndex(current: number, delta: number, total: number): number {
+  if (total <= 0) {
+    return 0;
+  }
+  return (current + delta + total) % total;
+}
+
+function resolveAlbumSwipe(startX: number | null, endX: number | undefined): number {
+  if (startX === null || typeof endX !== 'number') {
+    return 0;
+  }
+  const deltaX = endX - startX;
+  if (deltaX <= -45) {
+    return 1;
+  }
+  return deltaX >= 45 ? -1 : 0;
+}
 // #endregion
 
-// #region Paginated Gallery Component
+// #region Single-Album Stage Subcomponent
+function AlbumStage({
+  item,
+  index,
+  total,
+  chapter,
+  direction,
+  onStep,
+  onOpenLightbox,
+}: {
+  item: GalleryItem;
+  index: number;
+  total: number;
+  chapter: ChapterFilter;
+  direction: SlideDirection;
+  onStep: (delta: number) => void;
+  onOpenLightbox: () => void;
+}) {
+  const touchStartXRef = useRef<number | null>(null);
+  const animClass =
+    direction === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
+
+  return (
+    <div
+      className="album-stage-wrap"
+      onTouchStart={(event) => {
+        touchStartXRef.current = event.changedTouches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(event) => {
+        const delta = resolveAlbumSwipe(touchStartXRef.current, event.changedTouches[0]?.clientX);
+        touchStartXRef.current = null;
+        if (delta !== 0) {
+          onStep(delta);
+        }
+      }}
+    >
+      <div className="album-stack-backing" aria-hidden="true" />
+
+      <div key={`${chapter}-${item.id}`} className={`album-active-card ${animClass}`}>
+        <button
+          type="button"
+          className="album-photo-trigger"
+          onClick={onOpenLightbox}
+          aria-label={`Open ${item.title} in full screen`}
+        >
+          <img
+            src={item.fullPath}
+            alt={item.title}
+            width={item.width}
+            height={item.height}
+            loading="eager"
+            decoding="async"
+            className="album-hero-img"
+          />
+          <span className="album-expand-pill" aria-hidden="true">
+            Tap to enlarge
+          </span>
+        </button>
+
+        <div className="album-caption-bar">
+          <div className="album-caption-text">
+            <span className="gallery-date-tag">
+              {item.dateLabel} · {index + 1} / {total}
+            </span>
+            <h3 className="album-photo-title">{item.title}</h3>
+            <p className="album-photo-subtitle">{item.caption}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+// #endregion
+
+// #region Filmstrip Selector Subcomponent
+function AlbumFilmstrip({
+  items,
+  activeIndex,
+  onSelect,
+}: {
+  items: GalleryItem[];
+  activeIndex: number;
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <div className="album-filmstrip" role="listbox" aria-label="Choose album photograph">
+      {items.map((item, idx) => (
+        <button
+          key={item.id}
+          type="button"
+          role="option"
+          aria-selected={idx === activeIndex}
+          className={idx === activeIndex ? 'filmstrip-thumb-btn is-active' : 'filmstrip-thumb-btn'}
+          onClick={() => onSelect(idx)}
+          aria-label={`View ${item.title}`}
+        >
+          <img
+            src={item.thumbPath}
+            alt=""
+            width={84}
+            height={64}
+            loading="lazy"
+            decoding="async"
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+// #endregion
+
+// #region Main Single-Album Gallery Component
 export function PhotoGallery({ items }: PhotoGalleryProps) {
   const [chapter, setChapter] = useState<ChapterFilter>('all');
-  const [page, setPage] = useState(1);
-  const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState<SlideDirection>('next');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const filteredItems = useMemo(() => {
     if (chapter === 'all') {
@@ -26,21 +156,42 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
     return items.filter((item) => item.chapter === chapter);
   }, [items, chapter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageStart = (safePage - 1) * PAGE_SIZE;
-  const pageItems = filteredItems.slice(pageStart, pageStart + PAGE_SIZE);
+  const safeIndex = Math.min(activeIndex, Math.max(0, filteredItems.length - 1));
+  const currentItem = filteredItems[safeIndex] ?? null;
+
+  useEffect(() => {
+    if (!isPlaying || lightboxIndex !== null || filteredItems.length <= 1) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDirection('next');
+      setActiveIndex((prev) => stepAlbumIndex(prev, 1, filteredItems.length));
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, lightboxIndex, filteredItems.length]);
 
   function selectChapter(next: ChapterFilter): void {
     setChapter(next);
-    setPage(1);
-    setActiveLightboxIndex(null);
+    setDirection('next');
+    setActiveIndex(0);
+    setIsPlaying(false);
+    setLightboxIndex(null);
+  }
+
+  function stepAlbum(delta: number): void {
+    setDirection(delta < 0 ? 'prev' : 'next');
+    setActiveIndex((prev) => stepAlbumIndex(prev, delta, filteredItems.length));
+  }
+
+  function jumpToIndex(nextIndex: number): void {
+    setDirection(nextIndex < safeIndex ? 'prev' : 'next');
+    setActiveIndex(nextIndex);
   }
 
   return (
     <section
       id="gallery"
-      className="section-card"
+      className="section-card section-wash-album"
       data-reveal=""
       aria-labelledby="gallery-heading"
     >
@@ -51,11 +202,11 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
           Photoshoot &amp; Memorable Moments
         </h2>
         <p className="section-subtitle">
-          Tap any photograph to open full-screen view and swipe through our favorite memories.
+          Flip through our wedding album one frame at a time, or tap any photo to zoom in.
         </p>
       </div>
 
-      <div className="gallery-filter-bar" role="tablist" aria-label="Gallery chapters">
+      <div className="gallery-filter-bar" role="tablist" aria-label="Album chapters">
         <button
           type="button"
           role="tab"
@@ -63,7 +214,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
           className={chapter === 'all' ? 'filter-pill is-active' : 'filter-pill'}
           onClick={() => selectChapter('all')}
         >
-          All ({items.length})
+          All Memories ({items.length})
         </button>
         <button
           type="button"
@@ -85,81 +236,62 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
         </button>
       </div>
 
-      <div className="gallery-grid">
-        {pageItems.map((item, idx) => {
-          const globalFilteredIndex = pageStart + idx;
-          return (
+      {currentItem && (
+        <>
+          <AlbumStage
+            item={currentItem}
+            index={safeIndex}
+            total={filteredItems.length}
+            chapter={chapter}
+            direction={direction}
+            onStep={stepAlbum}
+            onOpenLightbox={() => setLightboxIndex(safeIndex)}
+          />
+
+          <div className="album-controls-bar">
             <button
-              key={item.id}
               type="button"
-              className="gallery-card"
-              onClick={() => setActiveLightboxIndex(globalFilteredIndex)}
-              aria-label={`Open ${item.title}`}
+              className="page-btn"
+              onClick={() => stepAlbum(-1)}
+              aria-label="Previous album photo"
             >
-              <div className="gallery-thumb-wrap">
-                <img
-                  src={item.thumbPath}
-                  alt={item.title}
-                  width={item.width}
-                  height={item.height}
-                  loading="lazy"
-                  decoding="async"
-                  className="gallery-thumb-img"
-                />
-              </div>
-              <div className="gallery-card-meta">
-                <span className="gallery-date-tag">{item.dateLabel}</span>
-                <strong className="gallery-card-title">{item.title}</strong>
-              </div>
+              ← Prev
             </button>
-          );
-        })}
-      </div>
 
-      {totalPages > 1 && (
-        <nav className="pagination-bar" aria-label="Gallery pages">
-          <button
-            type="button"
-            className="page-btn"
-            disabled={safePage <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
+            <button
+              type="button"
+              className="album-play-btn"
+              onClick={() => setIsPlaying((playing) => !playing)}
+            >
+              {isPlaying ? 'Pause Slideshow' : 'Play Slideshow'}
+            </button>
 
-          <div className="page-numbers">
-            {Array.from({ length: totalPages }, (_, index) => {
-              const pageNumber = index + 1;
-              return (
-                <button
-                  key={pageNumber}
-                  type="button"
-                  aria-current={pageNumber === safePage ? 'page' : undefined}
-                  className={pageNumber === safePage ? 'page-num is-active' : 'page-num'}
-                  onClick={() => setPage(pageNumber)}
-                >
-                  {pageNumber}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              className="page-btn"
+              onClick={() => stepAlbum(1)}
+              aria-label="Next album photo"
+            >
+              Next →
+            </button>
           </div>
 
-          <button
-            type="button"
-            className="page-btn"
-            disabled={safePage >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-          </button>
-        </nav>
+          <AlbumFilmstrip
+            items={filteredItems}
+            activeIndex={safeIndex}
+            onSelect={jumpToIndex}
+          />
+        </>
       )}
 
       <LightboxDialog
         items={filteredItems}
-        activeIndex={activeLightboxIndex}
-        onClose={() => setActiveLightboxIndex(null)}
-        onNavigate={(nextIndex) => setActiveLightboxIndex(nextIndex)}
+        activeIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onNavigate={(nextIdx) => {
+          jumpToIndex(nextIdx);
+          setLightboxIndex(nextIdx);
+        }}
       />
     </section>
   );

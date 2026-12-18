@@ -79,7 +79,7 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
             <EthiopianCrest />
           </div>
           <p className="invite-amharic-blessing" lang="am">
-            በሰላም እና በፍቅር • ዘላለማዊ ፍቅር
+            በሰላም እና በፍቅር • እንኳን የደስታችን ተካፋይ ሆናችሁ
           </p>
           <p className="eyebrow-label">Together With Their Families</p>
           <h1 id="invite-heading" className="couple-headline">
