@@ -1,0 +1,255 @@
+import crypto from 'node:crypto';
+import type { S3Client } from '@aws-sdk/client-s3';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import { loadConfig, type AppConfig } from './config.js';
+import {
+  createPresignedUploadBatch,
+  createR2Client,
+  saveWishBackupJson,
+  verifyR2UploadedFile,
+  type PresignFileRequest,
+  type VerifiedR2File,
+} from './r2Service.js';
+import { dispatchWishToTelegram, TelegramDispatchQueue } from './telegramService.js';
+import {
+  ALLOWED_IMAGE_MIMES,
+  isValidSubmissionObjectKey,
+  isValidUuid,
+  sanitizeText,
+  verifyPasscode,
+} from './validation.js';
+
+// #region Request Body & Context Types
+interface PresignRequestBody {
+  passcode?: string;
+  honeypot?: string;
+  files?: Array<{
+    fileName?: unknown;
+    contentType?: unknown;
+    sizeBytes?: unknown;
+  }>;
+}
+
+interface CreateWishBody {
+  submissionId?: unknown;
+  passcode?: string;
+  honeypot?: string;
+  guestName?: unknown;
+  wishMessage?: unknown;
+  source?: unknown;
+  files?: Array<{
+    objectKey?: unknown;
+    originalName?: unknown;
+  }>;
+}
+
+interface RouteContext {
+  config: AppConfig;
+  r2Client: S3Client;
+  telegramQueue: TelegramDispatchQueue;
+}
+// #endregion
+
+// #region Validation & Verification Helpers
+function validatePresignFiles(
+  rawFiles: PresignRequestBody['files'],
+  config: AppConfig
+): PresignFileRequest[] {
+  if (!Array.isArray(rawFiles) || rawFiles.length === 0) {
+    throw new Error('At least one photo must be provided for upload.');
+  }
+  if (rawFiles.length > config.maxFilesPerSubmission) {
+    throw new Error(`Maximum ${config.maxFilesPerSubmission} photos allowed per submission.`);
+  }
+
+  return rawFiles.map((item) => {
+    const fileName = sanitizeText(item.fileName, 120, false);
+    const contentType = sanitizeText(item.contentType, 80, false).toLowerCase();
+    const sizeBytes = typeof item.sizeBytes === 'number' ? item.sizeBytes : 0;
+
+    if (!fileName || !ALLOWED_IMAGE_MIMES.has(contentType)) {
+      throw new Error(`Unsupported file type for ${fileName || 'selected file'}.`);
+    }
+    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > config.maxFileSizeBytes) {
+      throw new Error(`File ${fileName} exceeds maximum allowed size.`);
+    }
+    return { fileName, contentType, sizeBytes };
+  });
+}
+
+function rejectIfUnauthorized(
+  body: { passcode?: string; honeypot?: string },
+  config: AppConfig,
+  reply: FastifyReply
+): boolean {
+  if (typeof body.honeypot === 'string' && body.honeypot.trim().length > 0) {
+    void reply.code(400).send({ ok: false, error: 'Invalid submission.' });
+    return true;
+  }
+  if (!verifyPasscode(body.passcode ?? '', config.eventPasscode)) {
+    void reply.code(403).send({ ok: false, error: 'Invalid wedding passcode.' });
+    return true;
+  }
+  return false;
+}
+
+async function verifyUploadedBatch(
+  ctx: RouteContext,
+  rawFiles: NonNullable<CreateWishBody['files']>,
+  submissionId: string
+): Promise<VerifiedR2File[]> {
+  const verifiedFiles: VerifiedR2File[] = [];
+
+  for (const item of rawFiles) {
+    if (!isValidSubmissionObjectKey(item.objectKey, submissionId)) {
+      throw new Error('Invalid uploaded object reference.');
+    }
+    const originalName = sanitizeText(item.originalName, 120, false) || 'photo.jpg';
+    const verified = await verifyR2UploadedFile(
+      ctx.r2Client,
+      ctx.config,
+      item.objectKey,
+      originalName
+    );
+    verifiedFiles.push(verified);
+  }
+  return verifiedFiles;
+}
+// #endregion
+
+// #region Route Handlers
+async function handlePresignRoute(
+  ctx: RouteContext,
+  request: FastifyRequest<{ Body: PresignRequestBody }>,
+  reply: FastifyReply
+) {
+  const body = request.body ?? {};
+  if (rejectIfUnauthorized(body, ctx.config, reply)) {
+    return;
+  }
+  try {
+    const files = validatePresignFiles(body.files, ctx.config);
+    const batch = await createPresignedUploadBatch(ctx.r2Client, ctx.config, files);
+    return reply.code(200).send({ ok: true, ...batch });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to prepare upload.';
+    return reply.code(400).send({ ok: false, error: message });
+  }
+}
+
+function parseWishInput(body: CreateWishBody, maxFiles: number) {
+  const guestName = sanitizeText(body.guestName, 80, false);
+  const wishMessage = sanitizeText(body.wishMessage, 2000, true);
+  const source = sanitizeText(body.source, 32, false) || 'web';
+  const rawFiles = Array.isArray(body.files) ? body.files : [];
+
+  if (guestName.length === 0) {
+    throw new Error('Please enter your name.');
+  }
+  if (wishMessage.length === 0 && rawFiles.length === 0) {
+    throw new Error('Please write a wish or attach a photo.');
+  }
+  if (rawFiles.length > maxFiles) {
+    throw new Error('Too many files in submission.');
+  }
+
+  const submissionId = isValidUuid(body.submissionId) ? body.submissionId : crypto.randomUUID();
+  return { guestName, wishMessage, source, rawFiles, submissionId };
+}
+
+async function handleCreateWishRoute(
+  ctx: RouteContext,
+  request: FastifyRequest<{ Body: CreateWishBody }>,
+  reply: FastifyReply
+) {
+  const body = request.body ?? {};
+  if (rejectIfUnauthorized(body, ctx.config, reply)) {
+    return;
+  }
+
+  let parsed: ReturnType<typeof parseWishInput>;
+  try {
+    parsed = parseWishInput(body, ctx.config.maxFilesPerSubmission);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Invalid wish submission.';
+    return reply.code(400).send({ ok: false, error: msg });
+  }
+
+  try {
+    const verifiedFiles = await verifyUploadedBatch(ctx, parsed.rawFiles, parsed.submissionId);
+    await saveWishBackupJson(ctx.r2Client, ctx.config.r2Bucket, {
+      submissionId: parsed.submissionId,
+      guestName: parsed.guestName,
+      wishMessage: parsed.wishMessage,
+      source: parsed.source,
+      createdAt: new Date().toISOString(),
+      files: verifiedFiles,
+    });
+
+    await ctx.telegramQueue.enqueue(() =>
+      dispatchWishToTelegram(ctx.config, ctx.r2Client, {
+        submissionId: parsed.submissionId,
+        guestName: parsed.guestName,
+        wishMessage: parsed.wishMessage,
+        source: parsed.source,
+        files: verifiedFiles,
+      })
+    );
+
+    return reply.code(201).send({
+      ok: true,
+      submissionId: parsed.submissionId,
+      uploadedCount: verifiedFiles.length,
+    });
+  } catch (err) {
+    request.log.error(err);
+    const message = err instanceof Error ? err.message : 'Unable to process submission.';
+    return reply.code(502).send({ ok: false, error: message });
+  }
+}
+// #endregion
+
+// #region Server Bootstrap
+async function buildServer() {
+  const config = loadConfig();
+  const ctx: RouteContext = {
+    config,
+    r2Client: createR2Client(config),
+    telegramQueue: new TelegramDispatchQueue(),
+  };
+
+  const app = Fastify({ logger: true });
+  await app.register(helmet);
+  await app.register(cors, {
+    origin: config.allowedOrigin ? [config.allowedOrigin] : true,
+    methods: ['GET', 'POST', 'OPTIONS'],
+  });
+  await app.register(rateLimit, { max: 25, timeWindow: '15 minutes' });
+
+  app.get('/api/health', async () => ({
+    status: 'ok',
+    passcodeRequired: config.eventPasscode.length > 0,
+    maxFilesPerSubmission: config.maxFilesPerSubmission,
+    maxFileSizeMb: Math.floor(config.maxFileSizeBytes / (1024 * 1024)),
+  }));
+
+  app.post('/api/uploads/presign', (req: FastifyRequest<{ Body: PresignRequestBody }>, reply) =>
+    handlePresignRoute(ctx, req, reply)
+  );
+  app.post('/api/wishes', (req: FastifyRequest<{ Body: CreateWishBody }>, reply) =>
+    handleCreateWishRoute(ctx, req, reply)
+  );
+
+  return { app, config };
+}
+
+buildServer()
+  .then(({ app, config }) => app.listen({ port: config.port, host: config.host }))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+// #endregion

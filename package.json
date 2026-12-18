@@ -1,0 +1,19 @@
+{
+  "name": "wedding-invite-telegram-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wedding invitation web app with animated intro, paginated photoshoot gallery, original-quality R2 + Telegram photo & wish uploads, and QR generator.",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "prepare:media": "tsx scripts/prepare-media.ts",
+    "generate:qr": "tsx scripts/generate-qr.ts",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4",
+    "sharp": "^0.34.1",
+    "tsx": "^4.19.3",
+    "@types/qrcode": "^1.5.5"
+  }
+}

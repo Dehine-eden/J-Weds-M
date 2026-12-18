@@ -1,0 +1,27 @@
+# Environment & secrets
+Backend/.env
+Frontend/.env
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Logs & temp uploads
+logs/
+*.log
+uploads/
+tmp/
+
+# Generated QR outputs (re-generated per environment)
+qr-output/
+
+# OS & editor files
+.DS_Store
+Thumbs.db

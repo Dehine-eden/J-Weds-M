@@ -1,0 +1,208 @@
+{
+  "hero": {
+    "thumbPath": "/media/hero-couple-thumb.webp",
+    "fullPath": "/media/hero-couple-full.webp",
+    "width": 896,
+    "height": 1200
+  },
+  "items": [
+    {
+      "id": "moment-01",
+      "chapter": "photoshoot",
+      "title": "Golden Hour in the Olive Grove",
+      "caption": "Quiet laughter beneath centuries-old olive branches.",
+      "dateLabel": "Spring Engagement",
+      "thumbPath": "/media/moment-01-thumb.webp",
+      "fullPath": "/media/moment-01-full.webp",
+      "width": 896,
+      "height": 960
+    },
+    {
+      "id": "moment-02",
+      "chapter": "photoshoot",
+      "title": "Walking Toward Forever",
+      "caption": "A sunlit stone pathway after saying yes.",
+      "dateLabel": "Garden Session",
+      "thumbPath": "/media/moment-02-thumb.webp",
+      "fullPath": "/media/moment-02-full.webp",
+      "width": 1200,
+      "height": 896
+    },
+    {
+      "id": "moment-03",
+      "chapter": "memories",
+      "title": "The Promise",
+      "caption": "Simple gold bands and olive-leaf florals.",
+      "dateLabel": "Engagement Day",
+      "thumbPath": "/media/moment-03-thumb.webp",
+      "fullPath": "/media/moment-03-full.webp",
+      "width": 1200,
+      "height": 896
+    },
+    {
+      "id": "moment-04",
+      "chapter": "memories",
+      "title": "Under the Courtyard Lights",
+      "caption": "Our favorite evening toast beneath string lights.",
+      "dateLabel": "Celebration Dinner",
+      "thumbPath": "/media/moment-04-thumb.webp",
+      "fullPath": "/media/moment-04-full.webp",
+      "width": 1200,
+      "height": 896
+    },
+    {
+      "id": "moment-05",
+      "chapter": "photoshoot",
+      "title": "Sunlit Portrait",
+      "caption": "Soft afternoon glow along the villa steps.",
+      "dateLabel": "Pre-Wedding",
+      "thumbPath": "/media/moment-05-thumb.webp",
+      "fullPath": "/media/moment-05-full.webp",
+      "width": 780,
+      "height": 761
+    },
+    {
+      "id": "moment-06",
+      "chapter": "photoshoot",
+      "title": "Timeless Monochrome",
+      "caption": "A classic black-and-white frame from our shoot.",
+      "dateLabel": "Editorial Frame",
+      "thumbPath": "/media/moment-06-thumb.webp",
+      "fullPath": "/media/moment-06-full.webp",
+      "width": 752,
+      "height": 864
+    },
+    {
+      "id": "moment-07",
+      "chapter": "memories",
+      "title": "Candlelit Laughter",
+      "caption": "Sharing stories with our closest friends.",
+      "dateLabel": "Summer Night",
+      "thumbPath": "/media/moment-07-thumb.webp",
+      "fullPath": "/media/moment-07-full.webp",
+      "width": 864,
+      "height": 734
+    },
+    {
+      "id": "moment-08",
+      "chapter": "memories",
+      "title": "Hand in Hand",
+      "caption": "Every detail prepared with love and care.",
+      "dateLabel": "Save the Date",
+      "thumbPath": "/media/moment-08-thumb.webp",
+      "fullPath": "/media/moment-08-full.webp",
+      "width": 864,
+      "height": 680
+    },
+    {
+      "id": "moment-09",
+      "chapter": "photoshoot",
+      "title": "Morning Mist & Sage",
+      "caption": "Strolling through the estate gardens.",
+      "dateLabel": "Garden Session",
+      "thumbPath": "/media/moment-09-thumb.webp",
+      "fullPath": "/media/moment-09-full.webp",
+      "width": 960,
+      "height": 716
+    },
+    {
+      "id": "moment-10",
+      "chapter": "photoshoot",
+      "title": "Warm Embrace",
+      "caption": "Where our next chapter begins.",
+      "dateLabel": "Olive Grove",
+      "thumbPath": "/media/moment-10-thumb.webp",
+      "fullPath": "/media/moment-10-full.webp",
+      "width": 806,
+      "height": 912
+    },
+    {
+      "id": "moment-11",
+      "chapter": "memories",
+      "title": "Evening Sparkle",
+      "caption": "A quiet moment after the dinner speeches.",
+      "dateLabel": "Courtyard Toast",
+      "thumbPath": "/media/moment-11-thumb.webp",
+      "fullPath": "/media/moment-11-full.webp",
+      "width": 1032,
+      "height": 770
+    },
+    {
+      "id": "moment-12",
+      "chapter": "memories",
+      "title": "Heirloom Details",
+      "caption": "Linen ribbons, olive sprigs, and timeless rings.",
+      "dateLabel": "Details",
+      "thumbPath": "/media/moment-12-thumb.webp",
+      "fullPath": "/media/moment-12-full.webp",
+      "width": 1008,
+      "height": 752
+    },
+    {
+      "id": "moment-13",
+      "chapter": "photoshoot",
+      "title": "Film Strip Classic",
+      "caption": "Captured in natural light on film tones.",
+      "dateLabel": "Pre-Wedding",
+      "thumbPath": "/media/moment-13-thumb.webp",
+      "fullPath": "/media/moment-13-full.webp",
+      "width": 912,
+      "height": 788
+    },
+    {
+      "id": "moment-14",
+      "chapter": "photoshoot",
+      "title": "Bouquet & Olive Leaves",
+      "caption": "Fresh white blooms against sage greenery.",
+      "dateLabel": "Spring Engagement",
+      "thumbPath": "/media/moment-14-thumb.webp",
+      "fullPath": "/media/moment-14-full.webp",
+      "width": 824,
+      "height": 864
+    },
+    {
+      "id": "moment-15",
+      "chapter": "memories",
+      "title": "Table for Two",
+      "caption": "Tasting menu night at the courtyard.",
+      "dateLabel": "Planning Memories",
+      "thumbPath": "/media/moment-15-thumb.webp",
+      "fullPath": "/media/moment-15-full.webp",
+      "width": 960,
+      "height": 698
+    },
+    {
+      "id": "moment-16",
+      "chapter": "memories",
+      "title": "First Toast",
+      "caption": "Celebrating the countdown to June.",
+      "dateLabel": "Engagement Night",
+      "thumbPath": "/media/moment-16-thumb.webp",
+      "fullPath": "/media/moment-16-full.webp",
+      "width": 912,
+      "height": 734
+    },
+    {
+      "id": "moment-17",
+      "chapter": "photoshoot",
+      "title": "Afternoon Stroll",
+      "caption": "Just the two of us before the big day.",
+      "dateLabel": "Villa Grounds",
+      "thumbPath": "/media/moment-17-thumb.webp",
+      "fullPath": "/media/moment-17-full.webp",
+      "width": 780,
+      "height": 734
+    },
+    {
+      "id": "moment-18",
+      "chapter": "memories",
+      "title": "Starlit Promises",
+      "caption": "Thank you for celebrating this joy with us.",
+      "dateLabel": "Forever Starts Soon",
+      "thumbPath": "/media/moment-18-thumb.webp",
+      "fullPath": "/media/moment-18-full.webp",
+      "width": 1080,
+      "height": 752
+    }
+  ]
+}
