@@ -2,8 +2,8 @@
   "hero": {
     "thumbPath": "/media/hero-couple-thumb.webp",
     "fullPath": "/media/hero-couple-full.webp",
-    "width": 720,
-    "height": 1280
+    "width": 1400,
+    "height": 1050
   },
   "items": [
     {
