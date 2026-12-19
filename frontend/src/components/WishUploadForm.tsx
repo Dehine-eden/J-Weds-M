@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { TranslationBundle } from '../i18n/translations';
 import {
   createMiniPreviewDataUrl,
   type LocalGuestSubmission,
@@ -26,6 +27,7 @@ interface WishUploadFormProps {
   defaultPasscodeRequired: boolean;
   initialPasscode: string;
   source: string;
+  copy: TranslationBundle['wishForm'];
   onWishSubmitted?: (entry: LocalGuestSubmission) => void;
 }
 
@@ -177,13 +179,14 @@ async function buildSubmittedSnapshot(
 function validateWishBeforeSubmit(
   guestName: string,
   wishMessage: string,
-  photoCount: number
+  photoCount: number,
+  copy: Pick<TranslationBundle['wishForm'], 'errEnterName' | 'errWriteOrAttach'>
 ): string | null {
   if (guestName.length === 0) {
-    return 'Please enter your name before sending.';
+    return copy.errEnterName;
   }
   if (wishMessage.length === 0 && photoCount === 0) {
-    return 'Please write a wedding wish or attach at least one photo.';
+    return copy.errWriteOrAttach;
   }
   return null;
 }
@@ -239,17 +242,23 @@ function PhotoPreviewGrid({
 function WishSuccessPanel({
   submission,
   uploadedCount,
+  copy,
   onReset,
 }: {
   submission: LocalGuestSubmission;
   uploadedCount: number;
+  copy: TranslationBundle['wishForm'];
   onReset: () => void;
 }) {
-  const photoText = uploadedCount > 0 ? ` and ${uploadedCount} original photo(s)` : '';
+  const photoText =
+    uploadedCount > 0 ? ` (${uploadedCount} ${copy.successPhotoMiddle})` : '';
   return (
     <div className="success-panel" role="status" aria-live="polite">
-      <h3>Thank you for celebrating with us!</h3>
-      <p>Your wish{photoText} have been safely delivered.</p>
+      <h3>{copy.successTitle}</h3>
+      <p>
+        {copy.successLead}
+        {photoText} {copy.successTail}
+      </p>
 
       <div className="success-preview-box">
         <strong>{submission.guestName}</strong>
@@ -275,7 +284,7 @@ function WishSuccessPanel({
       </div>
 
       <button type="button" className="btn-primary" onClick={onReset}>
-        Send Another Wish or Photo
+        {copy.sendAnother}
       </button>
     </div>
   );
@@ -285,6 +294,7 @@ interface WishFormBodyProps {
   headingId: string;
   capabilities: ServerCapabilities;
   showPasscodeField: boolean;
+  copy: TranslationBundle['wishForm'];
   guestName: string;
   passcode: string;
   wishMessage: string;
@@ -324,7 +334,7 @@ function WishFormBody(props: WishFormBodyProps) {
 
       <div className="form-field">
         <label htmlFor="guest-name">
-          Your Name <span aria-hidden="true">*</span>
+          {props.copy.nameLabel} <span aria-hidden="true">*</span>
         </label>
         <input
           id="guest-name"
@@ -336,17 +346,17 @@ function WishFormBody(props: WishFormBodyProps) {
           enterKeyHint="next"
           value={props.guestName}
           onChange={(e) => props.onGuestNameChange(e.target.value)}
-          placeholder="e.g., Sofia &amp; Daniel"
+          placeholder={props.copy.namePlaceholder}
         />
       </div>
 
       {props.showPasscodeField && (
         <div className="form-field">
           <label htmlFor="event-passcode">
-            Event Passcode <span aria-hidden="true">*</span>
+            {props.copy.passcodeLabel} <span aria-hidden="true">*</span>
           </label>
           <span id="passcode-hint" className="field-hint">
-            Printed beneath the QR code on your table card.
+            {props.copy.passcodeHint}
           </span>
           <input
             id="event-passcode"
@@ -367,9 +377,9 @@ function WishFormBody(props: WishFormBodyProps) {
       )}
 
       <div className="form-field">
-        <label htmlFor="wish-message">Your Wedding Wish</label>
+        <label htmlFor="wish-message">{props.copy.wishLabel}</label>
         <span id="wish-hint" className="field-hint">
-          Share a blessing, toast, or favorite memory ({props.wishMessage.length}/2000).
+          {props.copy.wishHintLead} ({props.wishMessage.length}/2000).
         </span>
         <textarea
           id="wish-message"
@@ -380,15 +390,15 @@ function WishFormBody(props: WishFormBodyProps) {
           aria-describedby="wish-hint"
           value={props.wishMessage}
           onChange={(e) => props.onWishMessageChange(e.target.value)}
-          placeholder="Wishing you a lifetime of joy and adventure..."
+          placeholder={props.copy.wishPlaceholder}
         />
       </div>
 
       <div className="form-field">
-        <label htmlFor="photo-picker">Attach Original-Quality Photos</label>
+        <label htmlFor="photo-picker">{props.copy.photoLabel}</label>
         <span id="photo-hint" className="field-hint">
-          Up to {props.capabilities.maxFilesPerSubmission} photos ({props.capabilities.maxFileSizeMb}{' '}
-          MB max each · JPEG, PNG, WebP, HEIC).
+          {props.copy.photoHintMaxLead} {props.capabilities.maxFilesPerSubmission} (
+          {props.capabilities.maxFileSizeMb} {props.copy.photoHintMaxTail}).
         </span>
         <input
           id="photo-picker"
@@ -418,7 +428,7 @@ function WishFormBody(props: WishFormBodyProps) {
       </div>
 
       <button type="submit" className="btn-primary submit-wish-btn" disabled={props.isSubmitting}>
-        {props.isSubmitting ? 'Uploading Originals & Sending…' : 'Send Wish & Original Photos'}
+        {props.isSubmitting ? props.copy.submitBusy : props.copy.submitIdle}
       </button>
     </form>
   );
@@ -431,6 +441,7 @@ export function WishUploadForm({
   defaultPasscodeRequired,
   initialPasscode,
   source,
+  copy,
   onWishSubmitted,
 }: WishUploadFormProps) {
   const headingId = useId();
@@ -503,7 +514,7 @@ export function WishUploadForm({
     event.preventDefault();
     const cleanName = guestName.trim();
     const cleanWish = wishMessage.trim();
-    const validationError = validateWishBeforeSubmit(cleanName, cleanWish, photos.length);
+    const validationError = validateWishBeforeSubmit(cleanName, cleanWish, photos.length, copy);
     if (validationError) {
       setErrorBanner(validationError);
       return;
@@ -556,19 +567,18 @@ export function WishUploadForm({
     <section id="wishes" className="section-card" data-reveal="" aria-labelledby={headingId}>
       <div className="section-header">
         <TibebBand variant="divider" />
-        <p className="eyebrow-label">Guestbook &amp; Original Photos</p>
+        <p className="eyebrow-label">{copy.eyebrow}</p>
         <h2 id={headingId} className="section-title">
-          Send Your Wishes &amp; Pictures
+          {copy.title}
         </h2>
-        <p className="section-subtitle">
-          Photos are archived in full original quality and delivered straight to the couple.
-        </p>
+        <p className="section-subtitle">{copy.subtitle}</p>
       </div>
 
       {successInfo ? (
         <WishSuccessPanel
           submission={successInfo.snapshot}
           uploadedCount={successInfo.count}
+          copy={copy}
           onReset={resetFormForMore}
         />
       ) : (
@@ -576,6 +586,7 @@ export function WishUploadForm({
           headingId={headingId}
           capabilities={capabilities}
           showPasscodeField={showPasscodeField}
+          copy={copy}
           guestName={guestName}
           passcode={passcode}
           wishMessage={wishMessage}

@@ -12,6 +12,13 @@ export interface EventDisplayConfig {
   venueAddress: string;
   venueMapUrl: string;
   dressCode: string;
+  coupleNamesAm: string;
+  eventDateDisplayAm: string;
+  eventTimeDisplayAm: string;
+  venueNameAm: string;
+  venueCityAm: string;
+  venueAddressAm: string;
+  dressCodeAm: string;
 }
 
 export interface GalleryItem {
@@ -60,21 +67,44 @@ function readSafeHttpUrl(raw: string | undefined): string {
   }
 }
 
+function readEnvText(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
 export function getEventConfig(): EventDisplayConfig {
   const env = import.meta.env;
+  const coupleNames = readEnvText(env.VITE_COUPLE_NAMES, 'Mike & J');
+  const eventDateDisplay = readEnvText(env.VITE_EVENT_DATE_DISPLAY, 'Sunday, Jan 10, 2027');
+  const eventTimeDisplay = readEnvText(env.VITE_EVENT_TIME_DISPLAY, '8:30 AM — Afternoon');
+  const venueName = readEnvText(env.VITE_VENUE_NAME, 'Gerji Mariam');
+  const venueCity = readEnvText(env.VITE_VENUE_CITY, 'Addis Ababa');
+  const venueAddress = readEnvText(env.VITE_VENUE_ADDRESS, 'Gerji Mariam, On Road to Gerji Roba');
+  const dressCode = readEnvText(env.VITE_DRESS_CODE, 'Church Formal (Orthodox Church)');
+
   return {
-    apiBaseUrl: stripTrailingSlashes(env.VITE_API_BASE_URL ?? ''),
+    apiBaseUrl: stripTrailingSlashes(readEnvText(env.VITE_API_BASE_URL, '')),
     requirePasscode: String(env.VITE_REQUIRE_PASSCODE ?? '').toLowerCase() === 'true',
-    coupleNames: env.VITE_COUPLE_NAMES?.trim() || 'Elena & Mateo',
-    monogram: env.VITE_COUPLE_MONOGRAM?.trim() || 'E & M',
-    eventDateIso: env.VITE_EVENT_DATE_ISO?.trim() || '2027-06-19T16:30:00',
-    eventDateDisplay: env.VITE_EVENT_DATE_DISPLAY?.trim() || 'Saturday, June 19, 2027',
-    eventTimeDisplay: env.VITE_EVENT_TIME_DISPLAY?.trim() || '4:30 PM — Midnight',
-    venueName: env.VITE_VENUE_NAME?.trim() || 'Villa Oliveto Courtyard',
-    venueCity: env.VITE_VENUE_CITY?.trim() || 'Tuscany Foothills',
-    venueAddress: env.VITE_VENUE_ADDRESS?.trim() || 'Via degli Ulivi 14, Olive Grove Estate',
+    coupleNames,
+    monogram: readEnvText(env.VITE_COUPLE_MONOGRAM, 'M & J'),
+    eventDateIso: readEnvText(env.VITE_EVENT_DATE_ISO, '2027-01-10T08:30:00'),
+    eventDateDisplay,
+    eventTimeDisplay,
+    venueName,
+    venueCity,
+    venueAddress,
     venueMapUrl: readSafeHttpUrl(env.VITE_VENUE_MAP_URL),
-    dressCode: env.VITE_DRESS_CODE?.trim() || 'Garden Formal (Sage, Ivory & Warm Neutrals)',
+    dressCode,
+    coupleNamesAm: readEnvText(env.VITE_COUPLE_NAMES_AM, coupleNames),
+    eventDateDisplayAm: readEnvText(env.VITE_EVENT_DATE_DISPLAY_AM, eventDateDisplay),
+    eventTimeDisplayAm: readEnvText(env.VITE_EVENT_TIME_DISPLAY_AM, eventTimeDisplay),
+    venueNameAm: readEnvText(env.VITE_VENUE_NAME_AM, venueName),
+    venueCityAm: readEnvText(env.VITE_VENUE_CITY_AM, venueCity),
+    venueAddressAm: readEnvText(env.VITE_VENUE_ADDRESS_AM, venueAddress),
+    dressCodeAm: readEnvText(env.VITE_DRESS_CODE_AM, dressCode),
   };
 }
 

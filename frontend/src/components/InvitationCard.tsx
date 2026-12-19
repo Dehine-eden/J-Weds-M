@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EventDisplayConfig, GalleryManifest } from '../config/eventConfig';
+import type { Language, TranslationBundle } from '../i18n/translations';
 import { downloadWeddingIcs } from '../utils/calendar';
 import { EthiopianCrest, TibebBand } from './TibebOrnament';
 
@@ -35,14 +36,29 @@ interface InvitationCardProps {
   config: EventDisplayConfig;
   hero: GalleryManifest['hero'];
   isQrArrival: boolean;
+  lang: Language;
+  copy: TranslationBundle['invitation'];
 }
 // #endregion
 
 // #region Invitation Card Component
-export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProps) {
+export function InvitationCard({
+  config,
+  hero,
+  isQrArrival,
+  lang,
+  copy,
+}: InvitationCardProps) {
   const [countdown, setCountdown] = useState<CountdownParts>(() =>
     computeCountdown(config.eventDateIso)
   );
+
+  const coupleNames = lang === 'am' ? config.coupleNamesAm : config.coupleNames;
+  const dateDisplay = lang === 'am' ? config.eventDateDisplayAm : config.eventDateDisplay;
+  const timeDisplay = lang === 'am' ? config.eventTimeDisplayAm : config.eventTimeDisplay;
+  const venueName = lang === 'am' ? config.venueNameAm : config.venueName;
+  const venueAddress = lang === 'am' ? config.venueAddressAm : config.venueAddress;
+  const dressCode = lang === 'am' ? config.dressCodeAm : config.dressCode;
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -72,40 +88,35 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
         </div>
 
         <div className="invitation-copy">
-          {isQrArrival && (
-            <p className="qr-welcome-pill">Scanned at the Celebration · Welcome</p>
-          )}
+          {isQrArrival && <p className="qr-welcome-pill">{copy.qrPill}</p>}
           <div className="invite-crest-ornament" aria-hidden="true">
             <EthiopianCrest />
           </div>
           <p className="invite-amharic-blessing" lang="am">
-            በሰላም እና በፍቅር • እንኳን የደስታችን ተካፋይ ሆናችሁ
+            {copy.amharicBlessing}
           </p>
-          <p className="eyebrow-label">Together With Their Families</p>
+          <p className="eyebrow-label">{copy.eyebrow}</p>
           <h1 id="invite-heading" className="couple-headline">
-            {config.coupleNames}
+            {coupleNames}
           </h1>
-          <p className="invite-verse">
-            Joyfully invite you to share in their love, laughter, and timeless memories as they
-            begin their next chapter together with God.
-          </p>
+          <p className="invite-verse">{copy.verse}</p>
 
           <dl className="invite-details-list">
             <div>
-              <dt>Date &amp; Time</dt>
+              <dt>{copy.dateTimeLabel}</dt>
               <dd>
-                {config.eventDateDisplay} · {config.eventTimeDisplay}
+                {dateDisplay} · {timeDisplay}
               </dd>
             </div>
             <div>
-              <dt>Venue</dt>
+              <dt>{copy.venueLabel}</dt>
               <dd>
-                {config.venueName} — {config.venueAddress}
+                {venueName} — {venueAddress}
               </dd>
             </div>
             <div>
-              <dt>Dress Code</dt>
-              <dd>{config.dressCode}</dd>
+              <dt>{copy.dressCodeLabel}</dt>
+              <dd>{dressCode}</dd>
             </div>
           </dl>
 
@@ -113,19 +124,19 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
             <div className="countdown-row" aria-label="Countdown to the wedding">
               <div className="countdown-cell">
                 <strong>{countdown.days}</strong>
-                <span>Days</span>
+                <span>{copy.days}</span>
               </div>
               <div className="countdown-cell">
                 <strong>{countdown.hours}</strong>
-                <span>Hours</span>
+                <span>{copy.hours}</span>
               </div>
               <div className="countdown-cell">
                 <strong>{countdown.minutes}</strong>
-                <span>Min</span>
+                <span>{copy.minutes}</span>
               </div>
               <div className="countdown-cell">
                 <strong>{countdown.seconds}</strong>
-                <span>Sec</span>
+                <span>{copy.seconds}</span>
               </div>
             </div>
           )}
@@ -136,7 +147,7 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
               className="btn-primary"
               onClick={() => downloadWeddingIcs(config)}
             >
-              Add to Calendar
+              {copy.addToCalendar}
             </button>
             {config.venueMapUrl && (
               <a
@@ -145,11 +156,11 @@ export function InvitationCard({ config, hero, isQrArrival }: InvitationCardProp
                 rel="noopener noreferrer"
                 className="btn-secondary"
               >
-                Open Venue Map
+                {copy.openMap}
               </a>
             )}
             <a href="#wishes" className="btn-accent">
-              Share Photos &amp; Wishes
+              {copy.sharePhotosWishes}
             </a>
           </div>
         </div>

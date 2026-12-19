@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { GuestbookSection } from './components/GuestbookSection';
 import { InvitationCard } from './components/InvitationCard';
+import { LanguageToggle } from './components/LanguageToggle';
 import { PhotoGallery } from './components/PhotoGallery';
 import { ScheduleSection } from './components/ScheduleSection';
 import { WishUploadForm } from './components/WishUploadForm';
@@ -11,6 +12,12 @@ import {
   type GalleryManifest,
 } from './config/eventConfig';
 import manifestJson from './data/galleryManifest.json';
+import {
+  resolveInitialLanguage,
+  saveLanguagePreference,
+  TRANSLATIONS,
+  type Language,
+} from './i18n/translations';
 import {
   loadLocalSubmissions,
   saveLocalSubmission,
@@ -26,6 +33,7 @@ export function App() {
   const launchParams = useMemo(() => readQrLaunchParams(), []);
   const isQrArrival = launchParams.source === 'qr';
   const [introOpen, setIntroOpen] = useState(true);
+  const [lang, setLang] = useState<Language>(() => resolveInitialLanguage());
   const [mySubmissions, setMySubmissions] = useState<LocalGuestSubmission[]>(() =>
     loadLocalSubmissions()
   );
@@ -33,19 +41,36 @@ export function App() {
 
   useScrollReveal(!introOpen);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  function handleLanguageChange(nextLang: Language): void {
+    setLang(nextLang);
+    saveLanguagePreference(nextLang);
+  }
+
   function handleWishSubmitted(entry: LocalGuestSubmission): void {
     setMySubmissions(saveLocalSubmission(entry));
     setGuestbookRefreshTick((tick) => tick + 1);
   }
 
+  const copy = TRANSLATIONS[lang];
+  const coupleNames = lang === 'am' ? config.coupleNamesAm : config.coupleNames;
+  const dateDisplay = lang === 'am' ? config.eventDateDisplayAm : config.eventDateDisplay;
+  const venueCity = lang === 'am' ? config.venueCityAm : config.venueCity;
+
   if (introOpen) {
     return (
       <EnvelopeIntro
-        coupleNames={config.coupleNames}
+        coupleNames={coupleNames}
         monogram={config.monogram}
-        dateDisplay={config.eventDateDisplay}
-        venueCity={config.venueCity}
+        dateDisplay={dateDisplay}
+        venueCity={venueCity}
         isQrArrival={isQrArrival}
+        lang={lang}
+        copy={copy.intro}
+        onChangeLang={handleLanguageChange}
         onOpened={() => setIntroOpen(false)}
       />
     );
@@ -56,39 +81,49 @@ export function App() {
       <header className="sticky-nav" aria-label="Quick navigation">
         <span className="nav-monogram">{config.monogram}</span>
         <nav className="nav-links">
-          <a href="#invitation">Invitation</a>
-          <a href="#schedule">Schedule</a>
-          <a href="#gallery">Photos</a>
-          <a href="#guestbook">Guestbook</a>
+          <a href="#invitation">{copy.nav.invitation}</a>
+          <a href="#schedule">{copy.nav.schedule}</a>
+          <a href="#gallery">{copy.nav.gallery}</a>
+          <a href="#guestbook">{copy.nav.guestbook}</a>
           <a href="#wishes" className="nav-cta">
-            Send Wishes
+            {copy.nav.sendWishes}
           </a>
         </nav>
+        <LanguageToggle lang={lang} onChange={handleLanguageChange} />
       </header>
 
       <main className="main-stack">
-        <InvitationCard config={config} hero={galleryManifest.hero} isQrArrival={isQrArrival} />
-        <ScheduleSection config={config} />
-        <PhotoGallery items={galleryManifest.items} />
+        <InvitationCard
+          config={config}
+          hero={galleryManifest.hero}
+          isQrArrival={isQrArrival}
+          lang={lang}
+          copy={copy.invitation}
+        />
+        <ScheduleSection config={config} lang={lang} copy={copy.schedule} />
+        <PhotoGallery items={galleryManifest.items} copy={copy.gallery} />
         <WishUploadForm
           apiBaseUrl={config.apiBaseUrl}
           defaultPasscodeRequired={config.requirePasscode}
           initialPasscode={launchParams.code}
           source={launchParams.source}
+          copy={copy.wishForm}
           onWishSubmitted={handleWishSubmitted}
         />
         <GuestbookSection
           apiBaseUrl={config.apiBaseUrl}
           mySubmissions={mySubmissions}
           refreshTick={guestbookRefreshTick}
+          lang={lang}
+          copy={copy.guestbook}
         />
       </main>
 
       <footer className="site-footer">
         <p>
-          {config.coupleNames} · {config.eventDateDisplay}
+          {coupleNames} · {dateDisplay}
         </p>
-        <p className="footer-sub">Crafted for our celebration · Original photos archived safely</p>
+        <p className="footer-sub">{copy.footer.sub}</p>
       </footer>
     </div>
   );

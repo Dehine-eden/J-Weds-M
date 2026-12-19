@@ -1,177 +1,298 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Language, TranslationBundle } from '../i18n/translations';
 import type { LocalGuestSubmission } from '../utils/localSubmissions';
 import { fetchPublicWishes, type PublicWishItem } from '../utils/uploadClient';
 import { TibebBand } from './TibebOrnament';
 
-// #region Guestbook Types & Formatting Helpers
+// #region Guestbook Types & Helpers
+type SlideDirection = 'next' | 'prev';
+
 interface GuestbookSectionProps {
   apiBaseUrl: string;
   mySubmissions: LocalGuestSubmission[];
   refreshTick: number;
+  lang: Language;
+  copy: TranslationBundle['guestbook'];
 }
 
-const WISHES_PER_PAGE = 6;
+const WISHES_PER_PAGE = 1;
 
-function formatWishDate(iso: string): string {
+function formatWishDate(iso: string, lang: Language, justNowText: string): string {
   if (!iso) {
-    return 'Just now';
+    return justNowText;
   }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
-    return 'Just now';
+    return justNowText;
   }
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const locale = lang === 'am' ? 'am-ET' : undefined;
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-function formatPhotoBadge(count: number): string {
+function formatPhotoBadge(count: number, copy: TranslationBundle['guestbook']): string {
   if (count <= 0) {
     return '';
   }
-  return count === 1 ? '1 original photo shared' : `${count} original photos shared`;
+  return count === 1 ? copy.onePhoto : `${count} ${copy.manyPhotosTail}`;
+}
+
+function resolveWishSwipe(startX: number | null, endX: number | undefined): number {
+  if (startX === null || typeof endX !== 'number') {
+    return 0;
+  }
+  const deltaX = endX - startX;
+  if (deltaX <= -45) {
+    return 1;
+  }
+  return deltaX >= 45 ? -1 : 0;
+}
+
+function wrapPageNumber(current: number, delta: number, total: number): number {
+  if (total <= 1) {
+    return 1;
+  }
+  return ((current - 1 + delta + total) % total) + 1;
+}
+
+function buildGuestbookSubtitle(
+  totalCount: number,
+  copy: TranslationBundle['guestbook']
+): string {
+  return totalCount > 0
+    ? `${totalCount} ${copy.guestbookSubtitleCountTail}`
+    : copy.guestbookSubtitleEmpty;
 }
 // #endregion
 
-// #region Personal Sent Wishes & Photos Subcomponent
-function MySentHistory({ submissions }: { submissions: LocalGuestSubmission[] }) {
+// #region Personal Sent Wishes & Photos (One At A Time)
+function MySentHistory({
+  submissions,
+  lang,
+  copy,
+}: {
+  submissions: LocalGuestSubmission[];
+  lang: Language;
+  copy: TranslationBundle['guestbook'];
+}) {
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState<SlideDirection>('next');
+  const touchStartXRef = useRef<number | null>(null);
+
   if (submissions.length === 0) {
     return null;
+  }
+
+  const safeIndex = Math.min(index, submissions.length - 1);
+  const current = submissions[safeIndex];
+  const animClass =
+    direction === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
+
+  function stepMine(delta: number): void {
+    setDirection(delta < 0 ? 'prev' : 'next');
+    setIndex((prev) => (prev + delta + submissions.length) % submissions.length);
   }
 
   return (
     <section className="section-card" data-reveal="" aria-labelledby="my-sent-heading">
       <div className="section-header">
         <TibebBand variant="divider" />
-        <p className="eyebrow-label">Saved on This Device</p>
+        <p className="eyebrow-label">{copy.mySentEyebrow}</p>
         <h2 id="my-sent-heading" className="section-title">
-          Your Sent Wishes &amp; Photos
+          {copy.mySentTitle}
         </h2>
-        <p className="section-subtitle">
-          Only visible to you on this phone so guests&apos; personal photos stay private.
-        </p>
+        <p className="section-subtitle">{copy.mySentSubtitle}</p>
       </div>
 
-      <div className="my-sent-list">
-        {submissions.map((item) => (
-          <article key={item.id} className="my-sent-card">
-            <header className="guestbook-card-head">
-              <strong>{item.guestName}</strong>
-              <span>{formatWishDate(item.createdAt)}</span>
-            </header>
+      <div
+        className="wish-showcase-stage"
+        onTouchStart={(event) => {
+          touchStartXRef.current = event.changedTouches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const delta = resolveWishSwipe(touchStartXRef.current, event.changedTouches[0]?.clientX);
+          touchStartXRef.current = null;
+          if (delta !== 0) {
+            stepMine(delta);
+          }
+        }}
+      >
+        <div className="album-stack-backing" aria-hidden="true" />
+        <article key={`${direction}-${current.id}`} className={`wish-showcase-card ${animClass}`}>
+          <header className="guestbook-card-head">
+            <strong>{current.guestName}</strong>
+            <span>
+              {formatWishDate(current.createdAt, lang, copy.justNow)} · {safeIndex + 1} /{' '}
+              {submissions.length}
+            </span>
+          </header>
 
-            {item.wishMessage && <p className="guestbook-message">{item.wishMessage}</p>}
+          {current.wishMessage && <p className="wish-showcase-quote">{current.wishMessage}</p>}
 
-            {item.photos.length > 0 && (
-              <div className="my-sent-photos-grid">
-                {item.photos.map((photo, idx) =>
-                  photo.dataUrl ? (
-                    <img
-                      key={`${item.id}-${idx}`}
-                      src={photo.dataUrl}
-                      alt={photo.name}
-                      className="my-sent-thumb"
-                    />
-                  ) : (
-                    <span key={`${item.id}-${idx}`} className="my-sent-file-pill">
-                      {photo.name}
-                    </span>
-                  )
-                )}
-              </div>
-            )}
-          </article>
-        ))}
+          {current.photos.length > 0 && (
+            <div className="my-sent-photos-grid">
+              {current.photos.map((photo, idx) =>
+                photo.dataUrl ? (
+                  <img
+                    key={`${current.id}-${idx}`}
+                    src={photo.dataUrl}
+                    alt={photo.name}
+                    className="my-sent-thumb"
+                  />
+                ) : (
+                  <span key={`${current.id}-${idx}`} className="my-sent-file-pill">
+                    {photo.name}
+                  </span>
+                )
+              )}
+            </div>
+          )}
+        </article>
       </div>
+
+      {submissions.length > 1 && (
+        <div className="album-controls-bar">
+          <button
+            type="button"
+            className="page-btn"
+            onClick={() => stepMine(-1)}
+            aria-label="Previous sent wish"
+          >
+            {copy.prev}
+          </button>
+          <span className="lightbox-counter">
+            {safeIndex + 1} {copy.ofWord} {submissions.length}
+          </span>
+          <button
+            type="button"
+            className="page-btn"
+            onClick={() => stepMine(1)}
+            aria-label="Next sent wish"
+          >
+            {copy.next}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 // #endregion
 
-// #region Public Guestbook Cards & Pagination Subcomponents
-function GuestbookCards({
+// #region Public Guestbook Single-Card Stage & Controls
+function GuestbookWishStage({
   loading,
-  wishes,
+  wish,
+  page,
+  totalCount,
+  direction,
+  lang,
+  copy,
+  onStep,
 }: {
   loading: boolean;
-  wishes: PublicWishItem[];
+  wish: PublicWishItem | null;
+  page: number;
+  totalCount: number;
+  direction: SlideDirection;
+  lang: Language;
+  copy: TranslationBundle['guestbook'];
+  onStep: (delta: number) => void;
 }) {
-  if (loading) {
-    return <p className="guestbook-empty">Loading wishes…</p>;
+  const touchStartXRef = useRef<number | null>(null);
+
+  if (loading && !wish) {
+    return <p className="guestbook-empty">{copy.loading}</p>;
   }
-  if (wishes.length === 0) {
-    return <p className="guestbook-empty">Be the first to leave a wedding wish above!</p>;
+  if (!wish) {
+    return <p className="guestbook-empty">{copy.empty}</p>;
   }
 
+  const photoBadge = formatPhotoBadge(wish.photoCount, copy);
+  const animClass =
+    direction === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
+
   return (
-    <div className="guestbook-grid">
-      {wishes.map((wish) => {
-        const photoBadge = formatPhotoBadge(wish.photoCount);
-        return (
-          <article key={wish.submissionId} className="guestbook-card">
-            <header className="guestbook-card-head">
-              <strong>{wish.guestName}</strong>
-              <span>{formatWishDate(wish.createdAt)}</span>
-            </header>
-            <p className="guestbook-message">
-              {wish.wishMessage || 'Celebrated with photo memories'}
-            </p>
-            {photoBadge && <span className="guestbook-photo-badge">{photoBadge}</span>}
-          </article>
-        );
-      })}
+    <div
+      className="wish-showcase-stage"
+      onTouchStart={(event) => {
+        touchStartXRef.current = event.changedTouches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(event) => {
+        const delta = resolveWishSwipe(touchStartXRef.current, event.changedTouches[0]?.clientX);
+        touchStartXRef.current = null;
+        if (delta !== 0) {
+          onStep(delta);
+        }
+      }}
+    >
+      <div className="album-stack-backing" aria-hidden="true" />
+      <article key={`${direction}-${wish.submissionId}`} className={`wish-showcase-card ${animClass}`}>
+        <span className="wish-quote-mark" aria-hidden="true">
+          &ldquo;
+        </span>
+        <p className="wish-showcase-quote">{wish.wishMessage || copy.photoFallback}</p>
+
+        <footer className="wish-showcase-footer">
+          <div className="wish-showcase-author">
+            <strong>— {wish.guestName}</strong>
+            <span>
+              {formatWishDate(wish.createdAt, lang, copy.justNow)} · {page} /{' '}
+              {Math.max(1, totalCount)}
+            </span>
+          </div>
+          {photoBadge && <span className="guestbook-photo-badge">{photoBadge}</span>}
+        </footer>
+      </article>
     </div>
   );
 }
 
-function GuestbookPagination({
+function GuestbookControls({
   page,
   totalPages,
-  onSelectPage,
+  isPlaying,
+  copy,
+  onStep,
+  onTogglePlay,
 }: {
   page: number;
   totalPages: number;
-  onSelectPage: (nextPage: number) => void;
+  isPlaying: boolean;
+  copy: TranslationBundle['guestbook'];
+  onStep: (delta: number) => void;
+  onTogglePlay: () => void;
 }) {
   if (totalPages <= 1) {
     return null;
   }
 
   return (
-    <nav className="pagination-bar" aria-label="Guestbook pages">
+    <div className="album-controls-bar" role="group" aria-label="Guestbook navigation">
       <button
         type="button"
         className="page-btn"
-        disabled={page <= 1}
-        onClick={() => onSelectPage(Math.max(1, page - 1))}
+        onClick={() => onStep(-1)}
+        aria-label="Previous guest wish"
       >
-        Previous
+        {copy.prev}
       </button>
 
-      <div className="page-numbers">
-        {Array.from({ length: totalPages }, (_, index) => {
-          const pageNumber = index + 1;
-          return (
-            <button
-              key={pageNumber}
-              type="button"
-              aria-current={pageNumber === page ? 'page' : undefined}
-              className={pageNumber === page ? 'page-num is-active' : 'page-num'}
-              onClick={() => onSelectPage(pageNumber)}
-            >
-              {pageNumber}
-            </button>
-          );
-        })}
-      </div>
+      <button type="button" className="album-play-btn" onClick={onTogglePlay}>
+        {isPlaying ? copy.pauseWishes : copy.playWishes}
+      </button>
+
+      <span className="lightbox-counter">
+        {page} / {totalPages}
+      </span>
 
       <button
         type="button"
         className="page-btn"
-        disabled={page >= totalPages}
-        onClick={() => onSelectPage(Math.min(totalPages, page + 1))}
+        onClick={() => onStep(1)}
+        aria-label="Next guest wish"
       >
-        Next
+        {copy.next}
       </button>
-    </nav>
+    </div>
   );
 }
 // #endregion
@@ -181,18 +302,34 @@ export function GuestbookSection({
   apiBaseUrl,
   mySubmissions,
   refreshTick,
+  lang,
+  copy,
 }: GuestbookSectionProps) {
-  const [wishes, setWishes] = useState<PublicWishItem[]>([]);
+  const [currentWish, setCurrentWish] = useState<PublicWishItem | null>(null);
   const [page, setPage] = useState(1);
+  const [direction, setDirection] = useState<SlideDirection>('next');
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
     if (refreshTick > 0) {
+      setDirection('next');
       setPage(1);
     }
   }, [refreshTick]);
+
+  useEffect(() => {
+    if (!isPlaying || totalPages <= 1) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDirection('next');
+      setPage((prev) => wrapPageNumber(prev, 1, totalPages));
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, totalPages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,15 +340,12 @@ export function GuestbookSection({
         if (cancelled) {
           return;
         }
-        setWishes(res.wishes);
+        setCurrentWish(res.wishes[0] ?? null);
         setTotalPages(res.totalPages);
         setTotalCount(res.totalCount);
-        if (res.page !== page) {
-          setPage(res.page);
-        }
       })
       .catch(() => {
-        // Leave existing wishes gracefully when offline
+        // Keep current displayed wish gracefully when offline
       })
       .finally(() => {
         if (!cancelled) {
@@ -224,14 +358,14 @@ export function GuestbookSection({
     };
   }, [apiBaseUrl, page, refreshTick]);
 
-  const subtitle =
-    totalCount > 0
-      ? `${totalCount} warm blessing(s) shared by family and friends.`
-      : 'Warm words and blessings shared by family and friends.';
+  function handleStep(delta: number): void {
+    setDirection(delta < 0 ? 'prev' : 'next');
+    setPage((prev) => wrapPageNumber(prev, delta, totalPages));
+  }
 
   return (
     <>
-      <MySentHistory submissions={mySubmissions} />
+      <MySentHistory submissions={mySubmissions} lang={lang} copy={copy} />
 
       <section
         id="guestbook"
@@ -241,15 +375,32 @@ export function GuestbookSection({
       >
         <div className="section-header">
           <TibebBand variant="divider" />
-          <p className="eyebrow-label">Love &amp; Blessings</p>
+          <p className="eyebrow-label">{copy.guestbookEyebrow}</p>
           <h2 id="guestbook-heading" className="section-title">
-            Wedding Wishes Guestbook
+            {copy.guestbookTitle}
           </h2>
-          <p className="section-subtitle">{subtitle}</p>
+          <p className="section-subtitle">{buildGuestbookSubtitle(totalCount, copy)}</p>
         </div>
 
-        <GuestbookCards loading={loading} wishes={wishes} />
-        <GuestbookPagination page={page} totalPages={totalPages} onSelectPage={setPage} />
+        <GuestbookWishStage
+          loading={loading}
+          wish={currentWish}
+          page={page}
+          totalCount={totalCount}
+          direction={direction}
+          lang={lang}
+          copy={copy}
+          onStep={handleStep}
+        />
+
+        <GuestbookControls
+          page={page}
+          totalPages={totalPages}
+          isPlaying={isPlaying}
+          copy={copy}
+          onStep={handleStep}
+          onTogglePlay={() => setIsPlaying((playing) => !playing)}
+        />
       </section>
     </>
   );

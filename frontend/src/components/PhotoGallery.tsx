@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
+import type { TranslationBundle } from '../i18n/translations';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
@@ -9,6 +10,7 @@ type SlideDirection = 'next' | 'prev';
 
 interface PhotoGalleryProps {
   items: GalleryItem[];
+  copy: TranslationBundle['gallery'];
 }
 
 function stepAlbumIndex(current: number, delta: number, total: number): number {
@@ -37,6 +39,7 @@ function AlbumStage({
   total,
   chapter,
   direction,
+  tapToEnlargeLabel,
   onStep,
   onOpenLightbox,
 }: {
@@ -45,6 +48,7 @@ function AlbumStage({
   total: number;
   chapter: ChapterFilter;
   direction: SlideDirection;
+  tapToEnlargeLabel: string;
   onStep: (delta: number) => void;
   onOpenLightbox: () => void;
 }) {
@@ -85,7 +89,7 @@ function AlbumStage({
             className="album-hero-img"
           />
           <span className="album-expand-pill" aria-hidden="true">
-            Tap to enlarge
+            {tapToEnlargeLabel}
           </span>
         </button>
 
@@ -142,7 +146,7 @@ function AlbumFilmstrip({
 // #endregion
 
 // #region Main Single-Album Gallery Component
-export function PhotoGallery({ items }: PhotoGalleryProps) {
+export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
   const [chapter, setChapter] = useState<ChapterFilter>('all');
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<SlideDirection>('next');
@@ -197,13 +201,11 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
     >
       <div className="section-header">
         <TibebBand variant="divider" />
-        <p className="eyebrow-label">Our Journey in Frames</p>
+        <p className="eyebrow-label">{copy.eyebrow}</p>
         <h2 id="gallery-heading" className="section-title">
-          Photoshoot &amp; Memorable Moments
+          {copy.title}
         </h2>
-        <p className="section-subtitle">
-          Flip through our wedding album one frame at a time, or tap any photo to zoom in.
-        </p>
+        <p className="section-subtitle">{copy.subtitle}</p>
       </div>
 
       <div className="gallery-filter-bar" role="tablist" aria-label="Album chapters">
@@ -214,7 +216,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
           className={chapter === 'all' ? 'filter-pill is-active' : 'filter-pill'}
           onClick={() => selectChapter('all')}
         >
-          All Memories ({items.length})
+          {copy.allTab} ({items.length})
         </button>
         <button
           type="button"
@@ -223,7 +225,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
           className={chapter === 'photoshoot' ? 'filter-pill is-active' : 'filter-pill'}
           onClick={() => selectChapter('photoshoot')}
         >
-          Photoshoot
+          {copy.photoshootTab}
         </button>
         <button
           type="button"
@@ -232,7 +234,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
           className={chapter === 'memories' ? 'filter-pill is-active' : 'filter-pill'}
           onClick={() => selectChapter('memories')}
         >
-          Memorable Pictures
+          {copy.memoriesTab}
         </button>
       </div>
 
@@ -244,6 +246,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
             total={filteredItems.length}
             chapter={chapter}
             direction={direction}
+            tapToEnlargeLabel={copy.tapToEnlarge}
             onStep={stepAlbum}
             onOpenLightbox={() => setLightboxIndex(safeIndex)}
           />
@@ -255,7 +258,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
               onClick={() => stepAlbum(-1)}
               aria-label="Previous album photo"
             >
-              ← Prev
+              {copy.prev}
             </button>
 
             <button
@@ -263,7 +266,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
               className="album-play-btn"
               onClick={() => setIsPlaying((playing) => !playing)}
             >
-              {isPlaying ? 'Pause Slideshow' : 'Play Slideshow'}
+              {isPlaying ? copy.pauseSlideshow : copy.playSlideshow}
             </button>
 
             <button
@@ -272,7 +275,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
               onClick={() => stepAlbum(1)}
               aria-label="Next album photo"
             >
-              Next →
+              {copy.next}
             </button>
           </div>
 
@@ -287,6 +290,7 @@ export function PhotoGallery({ items }: PhotoGalleryProps) {
       <LightboxDialog
         items={filteredItems}
         activeIndex={lightboxIndex}
+        copy={copy}
         onClose={() => setLightboxIndex(null)}
         onNavigate={(nextIdx) => {
           jumpToIndex(nextIdx);

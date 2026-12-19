@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
+import type { TranslationBundle } from '../i18n/translations';
 import { closeTopLayerDialog, isBackdropClickOutsideDialog } from '../utils/dialogHelpers';
 
 // #region Lightbox Props & Helpers
 interface LightboxDialogProps {
   items: GalleryItem[];
   activeIndex: number | null;
+  copy: Pick<TranslationBundle['gallery'], 'close' | 'prevPhoto' | 'nextPhoto'>;
   onClose: () => void;
   onNavigate: (nextIndex: number) => void;
 }
@@ -49,12 +51,14 @@ function LightboxContent({
   item,
   index,
   total,
+  copy,
   onClose,
   onStep,
 }: {
   item: GalleryItem;
   index: number;
   total: number;
+  copy: Pick<TranslationBundle['gallery'], 'close' | 'prevPhoto' | 'nextPhoto'>;
   onClose: () => void;
   onStep: (delta: number) => void;
 }) {
@@ -68,9 +72,9 @@ function LightboxContent({
           type="button"
           className="lightbox-close-btn"
           onClick={onClose}
-          aria-label="Close photo preview"
+          aria-label={copy.close}
         >
-          Close
+          {copy.close}
         </button>
       </div>
 
@@ -96,7 +100,7 @@ function LightboxContent({
           onClick={() => onStep(-1)}
           aria-label="Previous photo"
         >
-          ← Previous
+          {copy.prevPhoto}
         </button>
         <button
           type="button"
@@ -104,7 +108,7 @@ function LightboxContent({
           onClick={() => onStep(1)}
           aria-label="Next photo"
         >
-          Next →
+          {copy.nextPhoto}
         </button>
       </div>
     </div>
@@ -116,6 +120,7 @@ function LightboxContent({
 export function LightboxDialog({
   items,
   activeIndex,
+  copy,
   onClose,
   onNavigate,
 }: LightboxDialogProps) {
@@ -178,6 +183,7 @@ export function LightboxDialog({
           item={currentItem}
           index={activeIndex}
           total={items.length}
+          copy={copy}
           onClose={handleAnimatedClose}
           onStep={handleStep}
         />

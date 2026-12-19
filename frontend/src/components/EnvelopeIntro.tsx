@@ -1,4 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
+import type { Language, TranslationBundle } from '../i18n/translations';
+import { LanguageToggle } from './LanguageToggle';
 import { EthiopianCrest, FloatingPetals, TibebBand } from './TibebOrnament';
 
 // #region Component Props & Constants
@@ -8,6 +10,9 @@ interface EnvelopeIntroProps {
   dateDisplay: string;
   venueCity: string;
   isQrArrival: boolean;
+  lang: Language;
+  copy: TranslationBundle['intro'];
+  onChangeLang: (nextLang: Language) => void;
   onOpened: () => void;
 }
 
@@ -17,9 +22,13 @@ const UNLOCK_THRESHOLD = 90;
 // #region Slide-To-Open Subcomponent
 function SlideToOpenControl({
   opening,
+  slidePrompt,
+  openingPrompt,
   onUnlock,
 }: {
   opening: boolean;
+  slidePrompt: string;
+  openingPrompt: string;
   onUnlock: () => void;
 }) {
   const sliderId = useId();
@@ -62,7 +71,7 @@ function SlideToOpenControl({
       </label>
 
       <span className="slide-to-open-label" style={{ opacity: promptOpacity }} aria-hidden="true">
-        {opening ? 'Opening Invitation…' : 'Slide to Open →'}
+        {opening ? openingPrompt : slidePrompt}
       </span>
 
       <input
@@ -93,6 +102,9 @@ export function EnvelopeIntro({
   dateDisplay,
   venueCity,
   isQrArrival,
+  lang,
+  copy,
+  onChangeLang,
   onOpened,
 }: EnvelopeIntroProps) {
   const [opening, setOpening] = useState(false);
@@ -123,32 +135,20 @@ export function EnvelopeIntro({
           <TibebBand variant="card" />
 
           <div className="envelope-inner-frame">
+            <div className="intro-lang-bar">
+              <LanguageToggle lang={lang} onChange={onChangeLang} />
+            </div>
+
             <div className="intro-stagger-1">
               <EthiopianCrest />
             </div>
 
             <p className="intro-amharic intro-stagger-1" lang="am">
-              {isQrArrival ? (
-  <>
-    <span>የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል</span>
-    <br />
-    <span className="text-sm opacity-90">
-      We are so glad you are here to share in our joy
-    </span>
-  </>
-) : (
-  <>
-    <span>በዚህ ልዩ ቀን ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን</span>
-    <br />
-    <span className="text-sm opacity-90">
-      Thank you for being here with us on this special day
-    </span>
-  </>
-)}
+              {isQrArrival ? copy.amharicQr : copy.amharicDefault}
             </p>
 
             <p className="intro-kicker intro-stagger-1">
-              {isQrArrival ? 'Welcome to Our Celebration' : 'Save the Date & Wedding Invitation'}
+              {isQrArrival ? copy.welcomeQr : copy.saveTheDate}
             </p>
 
             <h1 className="intro-monogram intro-stagger-2">{monogram}</h1>
@@ -159,10 +159,15 @@ export function EnvelopeIntro({
             </p>
 
             <div className="intro-actions intro-stagger-4">
-              <SlideToOpenControl opening={opening} onUnlock={() => setOpening(true)} />
+              <SlideToOpenControl
+                opening={opening}
+                slidePrompt={copy.slidePrompt}
+                openingPrompt={copy.opening}
+                onUnlock={() => setOpening(true)}
+              />
 
               <button type="button" className="ghost-skip-btn" onClick={onOpened}>
-                Skip intro
+                {copy.skipIntro}
               </button>
             </div>
           </div>
