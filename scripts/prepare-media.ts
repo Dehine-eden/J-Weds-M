@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
-// #region Media Manifest Types
+// #region Media Manifest & Configuration Types
 export interface GalleryManifestItem {
   id: string;
   chapter: 'photoshoot' | 'memories';
@@ -25,9 +25,86 @@ interface PlaceholderVariation {
   cropRegion: { leftFrac: number; topFrac: number; widthFrac: number; heightFrac: number };
   tone: 'natural' | 'warm' | 'noir' | 'soft';
 }
+
+interface RealPhotoEntry {
+  fullPath: string;
+  fileName: string;
+  chapterHint: 'photoshoot' | 'memories' | null;
+}
+
+interface CliMediaOptions {
+  customDir: string | null;
+  heroFileName: string | null;
+}
+
+const SUPPORTED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.heic', '.heif']);
+const NATURAL_SORT = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 // #endregion
 
-// #region Dummy Placeholder Blueprint (18 Paginated Gallery Items)
+// #region Editorial Metadata Presets & Placeholder Blueprint
+const REAL_PHOTO_PRESETS: Array<{ title: string; caption: string; dateLabel: string }> = [
+  {
+    title: 'Golden Hour Portraits',
+    caption: 'A quiet moment captured in warm natural light.',
+    dateLabel: 'Engagement Photoshoot',
+  },
+  {
+    title: 'Walking Together',
+    caption: 'Stepping side by side into a lifetime of love.',
+    dateLabel: 'Couple Session',
+  },
+  {
+    title: 'Shared Smiles',
+    caption: 'Joyful laughter from our pre-wedding celebration.',
+    dateLabel: 'Memorable Moment',
+  },
+  {
+    title: 'Beside One Another',
+    caption: 'A calm frame filled with gratitude and grace.',
+    dateLabel: 'Engagement Story',
+  },
+  {
+    title: 'Timeless Elegance',
+    caption: 'Every glance tells the story of how we met.',
+    dateLabel: 'Editorial Frame',
+  },
+  {
+    title: 'Hand in Hand',
+    caption: 'Celebrating peace, love, and a promised future.',
+    dateLabel: 'Pre-Wedding',
+  },
+  {
+    title: 'Warm Embrace',
+    caption: 'Held close before our families and loved ones.',
+    dateLabel: 'Engagement Memories',
+  },
+  {
+    title: 'Sunlit Joy',
+    caption: 'Smiling into the bright days ahead together.',
+    dateLabel: 'Afternoon Glow',
+  },
+  {
+    title: 'Sacred Covenant',
+    caption: 'Guided by faith, kindness, and lifelong devotion.',
+    dateLabel: 'Blessing Day',
+  },
+  {
+    title: 'Candid Happiness',
+    caption: 'Natural, unscripted joy between the two of us.',
+    dateLabel: 'Candid Frame',
+  },
+  {
+    title: 'Evening Glow',
+    caption: 'Golden light and quiet whispers as dusk settles.',
+    dateLabel: 'Sunset Portrait',
+  },
+  {
+    title: 'Always Forever',
+    caption: 'Thank you for walking with us toward our wedding day.',
+    dateLabel: 'Our Journey',
+  },
+];
+
 const PLACEHOLDER_BLUEPRINT: PlaceholderVariation[] = [
   {
     id: 'moment-01',
@@ -69,150 +146,104 @@ const PLACEHOLDER_BLUEPRINT: PlaceholderVariation[] = [
     cropRegion: { leftFrac: 0.0, topFrac: 0.0, widthFrac: 1.0, heightFrac: 1.0 },
     tone: 'natural',
   },
-  {
-    id: 'moment-05',
-    sourceFile: 'photoshoot-walk.jpg',
-    chapter: 'photoshoot',
-    title: 'Sunlit Portrait',
-    caption: 'Soft afternoon glow along the villa steps.',
-    dateLabel: 'Pre-Wedding',
-    cropRegion: { leftFrac: 0.18, topFrac: 0.06, widthFrac: 0.65, heightFrac: 0.85 },
-    tone: 'warm',
-  },
-  {
-    id: 'moment-06',
-    sourceFile: 'hero-couple.jpg',
-    chapter: 'photoshoot',
-    title: 'Timeless Monochrome',
-    caption: 'A classic black-and-white frame from our shoot.',
-    dateLabel: 'Editorial Frame',
-    cropRegion: { leftFrac: 0.08, topFrac: 0.08, widthFrac: 0.84, heightFrac: 0.72 },
-    tone: 'noir',
-  },
-  {
-    id: 'moment-07',
-    sourceFile: 'memory-lights.jpg',
-    chapter: 'memories',
-    title: 'Candlelit Laughter',
-    caption: 'Sharing stories with our closest friends.',
-    dateLabel: 'Summer Night',
-    cropRegion: { leftFrac: 0.14, topFrac: 0.08, widthFrac: 0.72, heightFrac: 0.82 },
-    tone: 'warm',
-  },
-  {
-    id: 'moment-08',
-    sourceFile: 'memory-rings.jpg',
-    chapter: 'memories',
-    title: 'Hand in Hand',
-    caption: 'Every detail prepared with love and care.',
-    dateLabel: 'Save the Date',
-    cropRegion: { leftFrac: 0.15, topFrac: 0.12, widthFrac: 0.72, heightFrac: 0.76 },
-    tone: 'soft',
-  },
-  {
-    id: 'moment-09',
-    sourceFile: 'photoshoot-walk.jpg',
-    chapter: 'photoshoot',
-    title: 'Morning Mist & Sage',
-    caption: 'Strolling through the estate gardens.',
-    dateLabel: 'Garden Session',
-    cropRegion: { leftFrac: 0.1, topFrac: 0.15, widthFrac: 0.8, heightFrac: 0.8 },
-    tone: 'soft',
-  },
-  {
-    id: 'moment-10',
-    sourceFile: 'hero-couple.jpg',
-    chapter: 'photoshoot',
-    title: 'Warm Embrace',
-    caption: 'Where our next chapter begins.',
-    dateLabel: 'Olive Grove',
-    cropRegion: { leftFrac: 0.05, topFrac: 0.12, widthFrac: 0.9, heightFrac: 0.76 },
-    tone: 'warm',
-  },
-  {
-    id: 'moment-11',
-    sourceFile: 'memory-lights.jpg',
-    chapter: 'memories',
-    title: 'Evening Sparkle',
-    caption: 'A quiet moment after the dinner speeches.',
-    dateLabel: 'Courtyard Toast',
-    cropRegion: { leftFrac: 0.05, topFrac: 0.04, widthFrac: 0.86, heightFrac: 0.86 },
-    tone: 'noir',
-  },
-  {
-    id: 'moment-12',
-    sourceFile: 'memory-rings.jpg',
-    chapter: 'memories',
-    title: 'Heirloom Details',
-    caption: 'Linen ribbons, olive sprigs, and timeless rings.',
-    dateLabel: 'Details',
-    cropRegion: { leftFrac: 0.08, topFrac: 0.05, widthFrac: 0.84, heightFrac: 0.84 },
-    tone: 'natural',
-  },
-  {
-    id: 'moment-13',
-    sourceFile: 'photoshoot-walk.jpg',
-    chapter: 'photoshoot',
-    title: 'Film Strip Classic',
-    caption: 'Captured in natural light on film tones.',
-    dateLabel: 'Pre-Wedding',
-    cropRegion: { leftFrac: 0.12, topFrac: 0.05, widthFrac: 0.76, heightFrac: 0.88 },
-    tone: 'noir',
-  },
-  {
-    id: 'moment-14',
-    sourceFile: 'hero-couple.jpg',
-    chapter: 'photoshoot',
-    title: 'Bouquet & Olive Leaves',
-    caption: 'Fresh white blooms against sage greenery.',
-    dateLabel: 'Spring Engagement',
-    cropRegion: { leftFrac: 0.04, topFrac: 0.22, widthFrac: 0.92, heightFrac: 0.72 },
-    tone: 'soft',
-  },
-  {
-    id: 'moment-15',
-    sourceFile: 'memory-lights.jpg',
-    chapter: 'memories',
-    title: 'Table for Two',
-    caption: 'Tasting menu night at the courtyard.',
-    dateLabel: 'Planning Memories',
-    cropRegion: { leftFrac: 0.1, topFrac: 0.14, widthFrac: 0.8, heightFrac: 0.78 },
-    tone: 'soft',
-  },
-  {
-    id: 'moment-16',
-    sourceFile: 'memory-rings.jpg',
-    chapter: 'memories',
-    title: 'First Toast',
-    caption: 'Celebrating the countdown to June.',
-    dateLabel: 'Engagement Night',
-    cropRegion: { leftFrac: 0.12, topFrac: 0.1, widthFrac: 0.76, heightFrac: 0.82 },
-    tone: 'noir',
-  },
-  {
-    id: 'moment-17',
-    sourceFile: 'photoshoot-walk.jpg',
-    chapter: 'photoshoot',
-    title: 'Afternoon Stroll',
-    caption: 'Just the two of us before the big day.',
-    dateLabel: 'Villa Grounds',
-    cropRegion: { leftFrac: 0.2, topFrac: 0.1, widthFrac: 0.65, heightFrac: 0.82 },
-    tone: 'natural',
-  },
-  {
-    id: 'moment-18',
-    sourceFile: 'memory-lights.jpg',
-    chapter: 'memories',
-    title: 'Starlit Promises',
-    caption: 'Thank you for celebrating this joy with us.',
-    dateLabel: 'Forever Starts Soon',
-    cropRegion: { leftFrac: 0.04, topFrac: 0.1, widthFrac: 0.9, heightFrac: 0.84 },
-    tone: 'warm',
-  },
 ];
 // #endregion
 
-// #region Image Processing Helpers
+// #region CLI & Source Folder Discovery Helpers
+function parseMediaCliArgs(argv: string[]): CliMediaOptions {
+  let customDir: string | null = null;
+  let heroFileName: string | null = null;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const nextValue = argv[i + 1];
+    if ((arg === '--dir' || arg === '--source') && nextValue) {
+      customDir = nextValue.trim();
+      i += 1;
+    } else if (arg === '--hero' && nextValue) {
+      heroFileName = nextValue.trim();
+      i += 1;
+    }
+  }
+
+  return { customDir, heroFileName };
+}
+
+function isSupportedImage(fileName: string): boolean {
+  return SUPPORTED_EXTENSIONS.has(path.extname(fileName).toLowerCase());
+}
+
+function resolveChapterHint(folderName: string): 'photoshoot' | 'memories' | null {
+  const normalized = folderName.toLowerCase();
+  if (normalized === 'photoshoot' || normalized === 'memories') {
+    return normalized;
+  }
+  return null;
+}
+
+async function collectFolderImages(
+  folderPath: string,
+  chapterHint: 'photoshoot' | 'memories' | null,
+): Promise<RealPhotoEntry[]> {
+  const entries = await fs.readdir(folderPath, { withFileTypes: true });
+  const results: RealPhotoEntry[] = [];
+
+  for (const entry of entries) {
+    if (entry.isFile() && isSupportedImage(entry.name)) {
+      results.push({
+        fullPath: path.join(folderPath, entry.name),
+        fileName: entry.name,
+        chapterHint,
+      });
+    }
+  }
+
+  return results;
+}
+
+async function collectRealPhotos(sourceDir: string): Promise<RealPhotoEntry[]> {
+  const entries = await fs.readdir(sourceDir, { withFileTypes: true });
+  const collected: RealPhotoEntry[] = await collectFolderImages(sourceDir, null);
+
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      const folderImages = await collectFolderImages(
+        path.join(sourceDir, entry.name),
+        resolveChapterHint(entry.name),
+      );
+      collected.push(...folderImages);
+    }
+  }
+
+  return collected.sort((a, b) => NATURAL_SORT.compare(a.fileName, b.fileName));
+}
+
+async function directoryHasImages(dirPath: string): Promise<boolean> {
+  try {
+    const entries = await collectRealPhotos(dirPath);
+    return entries.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function clearGeneratedMediaFiles(publicMediaDir: string): Promise<void> {
+  const existing = await fs.readdir(publicMediaDir, { withFileTypes: true });
+  for (const entry of existing) {
+    if (!entry.isFile()) {
+      continue;
+    }
+    const isManagedWebp =
+      entry.name.endsWith('.webp') &&
+      (entry.name.startsWith('moment-') || entry.name.startsWith('hero-couple-'));
+    if (isManagedWebp) {
+      await fs.unlink(path.join(publicMediaDir, entry.name));
+    }
+  }
+}
+// #endregion
+
+// #region Image Export Helpers
 function applyEditorialTone(pipeline: sharp.Sharp, tone: PlaceholderVariation['tone']): sharp.Sharp {
   if (tone === 'noir') {
     return pipeline.grayscale().modulate({ brightness: 1.03 });
@@ -226,12 +257,38 @@ function applyEditorialTone(pipeline: sharp.Sharp, tone: PlaceholderVariation['t
   return pipeline;
 }
 
-async function exportWebpPair(
+/**
+ * Exports an uncropped full + thumbnail WebP pair honoring EXIF orientation tags.
+ */
+async function exportNaturalWebpPair(
+  sourcePath: string,
+  outDir: string,
+  baseName: string,
+): Promise<{ width: number; height: number }> {
+  const fullPath = path.join(outDir, `${baseName}-full.webp`);
+  const thumbPath = path.join(outDir, `${baseName}-thumb.webp`);
+
+  const fullInfo = await sharp(sourcePath)
+    .rotate()
+    .resize({ width: 1400, height: 1400, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 84 })
+    .toFile(fullPath);
+
+  await sharp(sourcePath)
+    .rotate()
+    .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 78 })
+    .toFile(thumbPath);
+
+  return { width: fullInfo.width, height: fullInfo.height };
+}
+
+async function exportPlaceholderCropPair(
   sourcePath: string,
   outDir: string,
   baseName: string,
   region: PlaceholderVariation['cropRegion'],
-  tone: PlaceholderVariation['tone']
+  tone: PlaceholderVariation['tone'],
 ): Promise<{ width: number; height: number }> {
   const meta = await sharp(sourcePath).metadata();
   const srcWidth = meta.width ?? 1200;
@@ -247,10 +304,10 @@ async function exportWebpPair(
   const fullPath = path.join(outDir, `${baseName}-full.webp`);
   const thumbPath = path.join(outDir, `${baseName}-thumb.webp`);
 
-  const baseFull = applyEditorialTone(sharp(sourcePath).rotate().extract(extractRect), tone)
+  const fullInfo = await applyEditorialTone(sharp(sourcePath).rotate().extract(extractRect), tone)
     .resize({ width: 1400, withoutEnlargement: true })
-    .webp({ quality: 82 });
-  const fullInfo = await baseFull.toFile(fullPath);
+    .webp({ quality: 82 })
+    .toFile(fullPath);
 
   await applyEditorialTone(sharp(sourcePath).rotate().extract(extractRect), tone)
     .resize({ width: 480, withoutEnlargement: true })
@@ -259,30 +316,84 @@ async function exportWebpPair(
 
   return { width: fullInfo.width, height: fullInfo.height };
 }
+// #endregion
 
-async function generateMediaAssets(): Promise<void> {
-  const rootDir = process.cwd();
-  const rawDir = path.join(rootDir, 'scripts', 'raw-placeholders');
-  const publicMediaDir = path.join(rootDir, 'frontend', 'public', 'media');
-  const manifestPath = path.join(rootDir, 'frontend', 'src', 'data', 'galleryManifest.json');
+// #region Manifest Builders & Entrypoint
+function selectHeroEntry(photos: RealPhotoEntry[], heroFileName: string | null): RealPhotoEntry {
+  if (heroFileName) {
+    const targetLower = heroFileName.toLowerCase();
+    const matched = photos.find((item) => item.fileName.toLowerCase() === targetLower);
+    if (matched) {
+      return matched;
+    }
+  }
+  const namedHero = photos.find((item) => item.fileName.toLowerCase().startsWith('hero.'));
+  return namedHero ?? photos[0];
+}
 
-  await fs.mkdir(publicMediaDir, { recursive: true });
-  await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+async function buildFromRealPhotos(
+  photos: RealPhotoEntry[],
+  publicMediaDir: string,
+  heroFileName: string | null,
+): Promise<{
+  hero: { thumbPath: string; fullPath: string; width: number; height: number };
+  items: GalleryManifestItem[];
+}> {
+  const heroEntry = selectHeroEntry(photos, heroFileName);
+  const heroDims = await exportNaturalWebpPair(heroEntry.fullPath, publicMediaDir, 'hero-couple');
 
-  // Export Hero Portrait separately for high-priority LCP loading.
-  const heroSource = path.join(rawDir, 'hero-couple.jpg');
-  const heroMeta = await exportWebpPair(
+  const items: GalleryManifestItem[] = [];
+  for (let idx = 0; idx < photos.length; idx += 1) {
+    const photo = photos[idx];
+    const momentId = `moment-${String(idx + 1).padStart(2, '0')}`;
+    const dims = await exportNaturalWebpPair(photo.fullPath, publicMediaDir, momentId);
+    const preset = REAL_PHOTO_PRESETS[idx % REAL_PHOTO_PRESETS.length];
+    const defaultChapter: 'photoshoot' | 'memories' = idx % 2 === 0 ? 'photoshoot' : 'memories';
+
+    items.push({
+      id: momentId,
+      chapter: photo.chapterHint ?? defaultChapter,
+      title: preset.title,
+      caption: preset.caption,
+      dateLabel: preset.dateLabel,
+      thumbPath: `/media/${momentId}-thumb.webp`,
+      fullPath: `/media/${momentId}-full.webp`,
+      width: dims.width,
+      height: dims.height,
+    });
+  }
+
+  return {
+    hero: {
+      thumbPath: '/media/hero-couple-thumb.webp',
+      fullPath: '/media/hero-couple-full.webp',
+      width: heroDims.width,
+      height: heroDims.height,
+    },
+    items,
+  };
+}
+
+async function buildFromPlaceholders(
+  rawPlaceholderDir: string,
+  publicMediaDir: string,
+): Promise<{
+  hero: { thumbPath: string; fullPath: string; width: number; height: number };
+  items: GalleryManifestItem[];
+}> {
+  const heroSource = path.join(rawPlaceholderDir, 'hero-couple.jpg');
+  const heroMeta = await exportPlaceholderCropPair(
     heroSource,
     publicMediaDir,
     'hero-couple',
     { leftFrac: 0, topFrac: 0, widthFrac: 1, heightFrac: 1 },
-    'natural'
+    'natural',
   );
 
   const items: GalleryManifestItem[] = [];
   for (const item of PLACEHOLDER_BLUEPRINT) {
-    const src = path.join(rawDir, item.sourceFile);
-    const dims = await exportWebpPair(src, publicMediaDir, item.id, item.cropRegion, item.tone);
+    const src = path.join(rawPlaceholderDir, item.sourceFile);
+    const dims = await exportPlaceholderCropPair(src, publicMediaDir, item.id, item.cropRegion, item.tone);
     items.push({
       id: item.id,
       chapter: item.chapter,
@@ -296,7 +407,7 @@ async function generateMediaAssets(): Promise<void> {
     });
   }
 
-  const manifest = {
+  return {
     hero: {
       thumbPath: '/media/hero-couple-thumb.webp',
       fullPath: '/media/hero-couple-full.webp',
@@ -305,9 +416,46 @@ async function generateMediaAssets(): Promise<void> {
     },
     items,
   };
+}
 
-  await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-  console.log(`Generated hero + ${items.length} paginated WebP gallery assets in ${publicMediaDir}`);
+async function generateMediaAssets(): Promise<void> {
+  const rootDir = process.cwd();
+  const args = parseMediaCliArgs(process.argv.slice(2));
+  const rawPhotosDir = path.join(rootDir, 'scripts', 'raw-photos');
+  const placeholderDir = path.join(rootDir, 'scripts', 'raw-placeholders');
+  const publicMediaDir = path.join(rootDir, 'frontend', 'public', 'media');
+  const manifestPath = path.join(rootDir, 'frontend', 'src', 'data', 'galleryManifest.json');
+
+  await fs.mkdir(publicMediaDir, { recursive: true });
+  await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+
+  const resolvedCustomDir = args.customDir ? path.resolve(args.customDir) : null;
+  const realDir = resolvedCustomDir ?? ((await directoryHasImages(rawPhotosDir)) ? rawPhotosDir : null);
+
+  await clearGeneratedMediaFiles(publicMediaDir);
+
+  let manifest: {
+    hero: { thumbPath: string; fullPath: string; width: number; height: number };
+    items: GalleryManifestItem[];
+  };
+
+  if (realDir) {
+    const photos = await collectRealPhotos(realDir);
+    if (photos.length === 0) {
+      throw new Error(`No supported images found in ${realDir}`);
+    }
+    manifest = await buildFromRealPhotos(photos, publicMediaDir, args.heroFileName);
+    console.log(
+      `Imported ${manifest.items.length} real photos + hero from ${realDir} -> ${publicMediaDir}`,
+    );
+  } else {
+    manifest = await buildFromPlaceholders(placeholderDir, publicMediaDir);
+    console.log(
+      `Generated placeholder hero + ${manifest.items.length} WebP gallery assets in ${publicMediaDir}`,
+    );
+  }
+
+  await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 }
 
 generateMediaAssets().catch((err) => {

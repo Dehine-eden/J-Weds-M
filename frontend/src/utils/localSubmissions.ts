@@ -14,7 +14,7 @@ export interface LocalGuestSubmission {
 
 const STORAGE_KEY = 'wedding_my_submissions_v1';
 const MAX_SAVED_SUBMISSIONS = 8;
-const MAX_PREVIEW_WIDTH = 320;
+const MAX_PREVIEW_WIDTH = 960;
 // #endregion
 
 // #region Thumbnail & Local Storage Helpers
@@ -31,7 +31,7 @@ function drawScaledPreview(img: HTMLImageElement): string {
     return '';
   }
   ctx.drawImage(img, 0, 0, width, height);
-  return canvas.toDataURL('image/jpeg', 0.72);
+  return canvas.toDataURL('image/jpeg', 0.78);
 }
 
 /**

@@ -8,80 +8,80 @@
     color-scheme: light;
   }
 
-  --bg-ivory: light-dark(#faf8f4, #121814);
-  --bg-cream: light-dark(#f3ede3, #1b241d);
-  --surface-card: light-dark(#ffffff, #1d2720);
-  --surface-card-alt: light-dark(#fcf8f0, #172019);
-  --surface-stack-back: light-dark(#f2eadc, #18211a);
-  --surface-stack-mid: light-dark(#f9f5ee, #1f2a22);
-  --olive-deep: light-dark(#2f3e30, #dce6d8);
-  --olive-sage: light-dark(#4a5e4a, #a8bea9);
-  --olive-soft: light-dark(#dce3d8, #27372a);
-  --gold-champagne: light-dark(#b8944f, #d7b169);
+  --bg-ivory: light-dark(#fbf7f0, #1a1410);
+  --bg-cream: light-dark(#f4eadb, #241c16);
+  --surface-card: light-dark(#fffdf9, #292019);
+  --surface-card-alt: light-dark(#f9f1e4, #211914);
+  --surface-stack-back: light-dark(#efe2cf, #221a14);
+  --surface-stack-mid: light-dark(#f7efe2, #2b211a);
+  --olive-deep: light-dark(#3b2b20, #f3e6d3);
+  --olive-sage: light-dark(#6e5440, #cbb597);
+  --olive-soft: light-dark(#efe4d2, #382a1e);
+  --gold-champagne: light-dark(#b88d44, #dbb468);
   --accent-crimson: light-dark(#8c2626, #e28378);
-  --ink-primary: light-dark(#222623, #eff2ed);
-  --ink-muted: light-dark(#5a625c, #aeb9b0);
-  --border-subtle: light-dark(#e1d9cc, #303d32);
-  --input-border: light-dark(#969b97, #556358);
+  --ink-primary: light-dark(#2a211b, #f5efe6);
+  --ink-muted: light-dark(#6a594d, #bfae9c);
+  --border-subtle: light-dark(#e6d7c3, #453528);
+  --input-border: light-dark(#b09982, #6b5644);
   --error-crimson: light-dark(#b42318, #f28b82);
-  --error-surface: light-dark(#fef3f2, #381817);
-  --success-forest: light-dark(#1f5c3a, #8cd4a5);
-  --success-surface: light-dark(#eef7f1, #152e20);
-  --nav-glass: light-dark(rgb(250 248 244 / 0.94), rgb(18 24 20 / 0.92));
-  --hero-fade-top: light-dark(#fcfaf5, #182019);
-  --hero-fade-mid: light-dark(rgb(250 248 244 / 0.92), rgb(18 24 20 / 0.9));
-  --hero-radial-top: light-dark(#f6f1e8, #19221b);
-  --section-wash-warm: light-dark(rgb(239 230 216 / 0.55), rgb(29 39 31 / 0.62));
-  --section-wash-sage: light-dark(rgb(220 227 216 / 0.36), rgb(26 38 29 / 0.54));
-  --envelope-flap-top: light-dark(#e9dfd0, #232d25);
-  --envelope-flap-bottom: light-dark(#f5efe5, #1b231d);
-  --envelope-card-top: light-dark(#fdfbf7, #1c241d);
-  --envelope-card-glow: light-dark(rgb(255 255 255 / 0.85), rgb(215 177 105 / 0.09));
-  --envelope-card-highlight: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.08));
-  --btn-accent-ink: light-dark(#ffffff, #121814);
-  --lightbox-media-bg: light-dark(#1a201b, #0c100d);
+  --error-surface: light-dark(#fef3f2, #3b1917);
+  --success-forest: light-dark(#7a521b, #e3be7d);
+  --success-surface: light-dark(#f9f1e1, #302417);
+  --nav-glass: light-dark(rgb(251 247 240 / 0.94), rgb(26 20 15 / 0.92));
+  --hero-fade-top: light-dark(#fdf9f2, #221a14);
+  --hero-fade-mid: light-dark(rgb(251 247 240 / 0.92), rgb(26 20 15 / 0.9));
+  --hero-radial-top: light-dark(#f8efe1, #261c15);
+  --section-wash-warm: light-dark(rgb(239 224 202 / 0.56), rgb(40 30 23 / 0.65));
+  --section-wash-sage: light-dark(rgb(245 232 211 / 0.52), rgb(45 34 25 / 0.58));
+  --envelope-flap-top: light-dark(#eadbc7, #2d231b);
+  --envelope-flap-bottom: light-dark(#f6ede0, #231b15);
+  --envelope-card-top: light-dark(#fffcf7, #241c16);
+  --envelope-card-glow: light-dark(rgb(255 255 255 / 0.85), rgb(219 180 104 / 0.1));
+  --envelope-card-highlight: light-dark(rgb(255 255 255 / 0.82), rgb(255 245 225 / 0.08));
+  --btn-accent-ink: light-dark(#ffffff, #1a1410);
+  --lightbox-media-bg: light-dark(#221a15, #110d0a);
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --radius-card: 22px;
-  --shadow-soft: light-dark(0 18px 44px rgb(47 62 48 / 0.08), 0 18px 44px rgb(0 0 0 / 0.38));
+  --shadow-soft: light-dark(0 18px 44px rgb(59 43 32 / 0.09), 0 18px 44px rgb(0 0 0 / 0.42));
 }
 
 @supports not (color: light-dark(white, black)) {
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg-ivory: #121814;
-      --bg-cream: #1b241d;
-      --surface-card: #1d2720;
-      --surface-card-alt: #172019;
-      --surface-stack-back: #18211a;
-      --surface-stack-mid: #1f2a22;
-      --olive-deep: #dce6d8;
-      --olive-sage: #a8bea9;
-      --olive-soft: #27372a;
-      --gold-champagne: #d7b169;
+      --bg-ivory: #1a1410;
+      --bg-cream: #241c16;
+      --surface-card: #292019;
+      --surface-card-alt: #211914;
+      --surface-stack-back: #221a14;
+      --surface-stack-mid: #2b211a;
+      --olive-deep: #f3e6d3;
+      --olive-sage: #cbb597;
+      --olive-soft: #382a1e;
+      --gold-champagne: #dbb468;
       --accent-crimson: #e28378;
-      --ink-primary: #eff2ed;
-      --ink-muted: #aeb9b0;
-      --border-subtle: #303d32;
-      --input-border: #556358;
+      --ink-primary: #f5efe6;
+      --ink-muted: #bfae9c;
+      --border-subtle: #453528;
+      --input-border: #6b5644;
       --error-crimson: #f28b82;
-      --error-surface: #381817;
-      --success-forest: #8cd4a5;
-      --success-surface: #152e20;
-      --nav-glass: rgb(18 24 20 / 0.92);
-      --hero-fade-top: #182019;
-      --hero-fade-mid: rgb(18 24 20 / 0.9);
-      --hero-radial-top: #19221b;
-      --section-wash-warm: rgb(29 39 31 / 0.62);
-      --section-wash-sage: rgb(26 38 29 / 0.54);
-      --envelope-flap-top: #232d25;
-      --envelope-flap-bottom: #1b231d;
-      --envelope-card-top: #1c241d;
-      --envelope-card-glow: rgb(215 177 105 / 0.09);
-      --envelope-card-highlight: rgb(255 255 255 / 0.08);
-      --btn-accent-ink: #121814;
-      --lightbox-media-bg: #0c100d;
-      --shadow-soft: 0 18px 44px rgb(0 0 0 / 0.38);
+      --error-surface: #3b1917;
+      --success-forest: #e3be7d;
+      --success-surface: #302417;
+      --nav-glass: rgb(26 20 15 / 0.92);
+      --hero-fade-top: #221a14;
+      --hero-fade-mid: rgb(26 20 15 / 0.9);
+      --hero-radial-top: #261c15;
+      --section-wash-warm: rgb(40 30 23 / 0.65);
+      --section-wash-sage: rgb(45 34 25 / 0.58);
+      --envelope-flap-top: #2d231b;
+      --envelope-flap-bottom: #231b15;
+      --envelope-card-top: #241c16;
+      --envelope-card-glow: rgb(219 180 104 / 0.1);
+      --envelope-card-highlight: rgb(255 245 225 / 0.08);
+      --btn-accent-ink: #1a1410;
+      --lightbox-media-bg: #110d0a;
+      --shadow-soft: 0 18px 44px rgb(0 0 0 / 0.42);
     }
   }
 }
@@ -136,10 +136,10 @@ body {
   place-items: center;
   padding: clamp(1rem, 3vw, 2rem);
   background:
-    radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.24), transparent 52%),
-    radial-gradient(circle at 80% 82%, rgb(140 38 38 / 0.16), transparent 52%),
-    linear-gradient(155deg, #1b261c 0%, #2b3a2c 48%, #354636 100%);
-  color: #faf8f4;
+    radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.28), transparent 52%),
+    radial-gradient(circle at 80% 82%, rgb(140 38 38 / 0.2), transparent 52%),
+    linear-gradient(155deg, #241913 0%, #3a271d 52%, #4a3123 100%);
+  color: #fbf7f0;
   transition: opacity 0.65s ease-out, transform 0.65s ease-out;
 }
 
@@ -415,7 +415,7 @@ body {
   border-radius: 999px;
   border: 1px solid var(--gold-champagne);
   background: var(--olive-deep);
-  box-shadow: inset 0 2px 6px rgb(12 18 13 / 0.35);
+  box-shadow: inset 0 2px 6px rgb(22 15 11 / 0.38);
   display: grid;
   place-items: center;
   padding: 0 5px;
@@ -677,7 +677,7 @@ body {
   .guestbook-card:hover {
     transform: translateY(-3px);
     border-color: rgb(198 151 63 / 0.65);
-    box-shadow: 0 12px 26px rgb(47 62 48 / 0.1);
+    box-shadow: 0 12px 26px rgb(59 43 32 / 0.12);
   }
 }
 
@@ -882,12 +882,21 @@ body {
   width: 100%;
   max-width: 380px;
   margin-inline: auto;
-  border-radius: 999px 999px 20px 20px;
+  border-radius: 34px 56px 38px 50px;
   overflow: hidden;
-  border: 6px solid var(--bg-cream);
-  box-shadow: 0 18px 36px rgb(47 62 48 / 0.14);
+  border: 0;
   aspect-ratio: 3 / 4;
-  background: var(--bg-cream);
+  background: transparent;
+}
+
+.hero-portrait-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 26px 10px var(--bg-ivory);
 }
 
 .hero-portrait-img {
@@ -895,16 +904,28 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.hero-organic-border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
 }
 
 .hero-monogram-badge {
   position: absolute;
   bottom: 1rem;
   right: 1rem;
+  z-index: 4;
   padding: 0.4rem 0.85rem;
   border-radius: 999px;
-  background: rgb(24 34 25 / 0.86);
-  color: #faf8f4;
+  background: rgb(38 27 20 / 0.82);
+  color: #fbf7f0;
+  backdrop-filter: blur(4px);
   font-family: var(--font-display);
   font-size: 1.1rem;
   letter-spacing: 0.08em;
@@ -1175,7 +1196,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .album-expand-pill {
@@ -1184,8 +1205,8 @@ body {
   right: 0.75rem;
   padding: 0.35rem 0.8rem;
   border-radius: 999px;
-  background: rgb(34 48 35 / 0.78);
-  color: var(--bg-ivory);
+  background: rgb(38 27 20 / 0.84);
+  color: #fbf7f0;
   font-size: 0.78rem;
   font-weight: 600;
   backdrop-filter: blur(4px);
@@ -1393,7 +1414,7 @@ body {
 .gallery-lightbox::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(20 26 21 / 0);
+  background-color: rgb(24 18 14 / 0);
   backdrop-filter: blur(4px);
   transition-property: background-color, display, overlay;
   transition-duration: 0.25s;
@@ -1402,10 +1423,10 @@ body {
 }
 
 :is(.gallery-lightbox[open]):where(:not([data-closing]))::backdrop {
-  background-color: rgb(20 26 21 / 0.72);
+  background-color: rgb(24 18 14 / 0.72);
 
   @starting-style {
-    background-color: rgb(20 26 21 / 0);
+    background-color: rgb(24 18 14 / 0);
   }
 }
 
@@ -1457,6 +1478,7 @@ body {
 .lightbox-img {
   display: block;
   width: 100%;
+  height: auto;
   max-height: 62dvh;
   object-fit: contain;
   border-radius: 12px;
@@ -1565,11 +1587,130 @@ a:focus-visible {
   background: var(--bg-ivory);
 }
 
+.selected-photo-thumb-btn {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: zoom-in;
+  line-height: 0;
+}
+
 .selected-photo-thumb {
   width: 60px;
   height: 60px;
   object-fit: cover;
   border-radius: 8px;
+}
+
+.selected-photo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.change-photo-btn {
+  min-height: 44px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--olive-deep);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.change-photo-btn:hover {
+  border-color: var(--gold-champagne);
+  background: var(--bg-cream);
+}
+
+.info-banner {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--gold-champagne);
+  background: var(--bg-cream);
+  color: var(--ink-primary);
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+
+.confirm-review-panel {
+  padding: 1.15rem 1.25rem;
+  border-radius: 16px;
+  border: 1.5px solid var(--gold-champagne);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.confirm-review-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: var(--olive-deep);
+}
+
+.confirm-review-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.confirm-review-summary {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.confirm-review-message {
+  margin: 0;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.confirm-review-actions,
+.wish-form-submit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+@media (min-width: 520px) {
+  .confirm-review-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .confirm-review-actions > button {
+    flex: 1 1 200px;
+  }
+}
+
+.btn-danger-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 1.25rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--error-crimson);
+  background: var(--error-surface);
+  color: var(--error-crimson);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.94rem;
+  cursor: pointer;
 }
 
 .selected-photo-info {
@@ -1638,7 +1779,7 @@ a:focus-visible {
   padding: 1rem;
   max-width: 520px;
   border-radius: 14px;
-  border: 1px solid rgb(31 92 58 / 0.25);
+  border: 1px solid rgb(184 141 68 / 0.35);
   background: var(--surface-card);
   color: var(--ink-primary);
   text-align: left;
@@ -1767,6 +1908,29 @@ a:focus-visible {
   color: var(--olive-deep);
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.my-sent-album-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.my-sent-album-frame {
+  width: 100%;
+}
+
+.my-sent-photo-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+.my-sent-fallback-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .my-sent-photos-grid {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { EventDisplayConfig, GalleryManifest } from '../config/eventConfig';
 import type { Language, TranslationBundle } from '../i18n/translations';
 import { downloadWeddingIcs } from '../utils/calendar';
-import { EthiopianCrest, TibebBand } from './TibebOrnament';
+import { EthiopianCrest, HeroOrganicBorder, TibebBand } from './TibebOrnament';
 
 // #region Countdown Helpers
 interface CountdownParts {
@@ -82,6 +82,7 @@ export function InvitationCard({
             decoding="sync"
             className="hero-portrait-img"
           />
+          <HeroOrganicBorder />
           <span className="hero-monogram-badge" aria-hidden="true">
             {config.monogram}
           </span>

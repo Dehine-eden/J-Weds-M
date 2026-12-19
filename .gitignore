@@ -19,8 +19,9 @@ logs/
 uploads/
 tmp/
 
-# Generated QR outputs (re-generated per environment)
+# Generated QR outputs & local uncropped raw photos (WebP outputs in frontend/public/media are tracked)
 qr-output/
+scripts/raw-photos/
 
 # OS & editor files
 .DS_Store

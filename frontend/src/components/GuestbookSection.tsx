@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GalleryItem } from '../config/eventConfig';
 import type { Language, TranslationBundle } from '../i18n/translations';
 import type { LocalGuestSubmission } from '../utils/localSubmissions';
 import { fetchPublicWishes, type PublicWishItem } from '../utils/uploadClient';
+import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
 // #region Guestbook Types & Helpers
 type SlideDirection = 'next' | 'prev';
+type GalleryPreviewCopy = Pick<
+  TranslationBundle['gallery'],
+  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto'
+>;
 
 interface GuestbookSectionProps {
   apiBaseUrl: string;
@@ -13,6 +19,7 @@ interface GuestbookSectionProps {
   refreshTick: number;
   lang: Language;
   copy: TranslationBundle['guestbook'];
+  galleryCopy: GalleryPreviewCopy;
 }
 
 const WISHES_PER_PAGE = 1;
@@ -62,33 +69,182 @@ function buildGuestbookSubtitle(
     ? `${totalCount} ${copy.guestbookSubtitleCountTail}`
     : copy.guestbookSubtitleEmpty;
 }
+function buildSentPreviewItems(
+  submission: LocalGuestSubmission,
+  dateLabel: string
+): GalleryItem[] {
+  return submission.photos
+    .filter((photo) => Boolean(photo.dataUrl))
+    .map((photo, idx) => ({
+      id: `${submission.id}-photo-${idx}`,
+      chapter: 'memories',
+      title: photo.name || submission.guestName,
+      caption: submission.wishMessage || submission.guestName,
+      dateLabel,
+      thumbPath: photo.dataUrl,
+      fullPath: photo.dataUrl,
+      width: 960,
+      height: 720,
+    }));
+}
 // #endregion
 
-// #region Personal Sent Wishes & Photos (One At A Time)
+// #region Personal Sent Wishes & Photos Album Stage
+function MySentPhotoAlbum({
+  items,
+  fallbackNames,
+  galleryCopy,
+  onOpenLightbox,
+}: {
+  items: GalleryItem[];
+  fallbackNames: string[];
+  galleryCopy: GalleryPreviewCopy;
+  onOpenLightbox: (index: number) => void;
+}) {
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const [photoDir, setPhotoDir] = useState<SlideDirection>('next');
+
+  if (items.length === 0 && fallbackNames.length === 0) {
+    return null;
+  }
+
+  const safeIdx = Math.min(photoIdx, Math.max(0, items.length - 1));
+  const activeItem = items[safeIdx] ?? null;
+  const motionClass =
+    photoDir === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
+
+  function stepPhoto(delta: number): void {
+    if (items.length <= 1) {
+      return;
+    }
+    setPhotoDir(delta < 0 ? 'prev' : 'next');
+    setPhotoIdx((prev) => (prev + delta + items.length) % items.length);
+  }
+
+  return (
+    <div className="my-sent-album-shell">
+      {activeItem && (
+        <div key={`${photoDir}-${activeItem.id}`} className={`my-sent-album-frame ${motionClass}`}>
+          <button
+            type="button"
+            className="album-photo-trigger"
+            onClick={() => onOpenLightbox(safeIdx)}
+            aria-label={`Preview ${activeItem.title} in full screen`}
+          >
+            <img
+              src={activeItem.fullPath}
+              alt={activeItem.title}
+              loading="eager"
+              decoding="async"
+              className="album-hero-img"
+            />
+            <span className="album-expand-pill" aria-hidden="true">
+              {galleryCopy.tapToEnlarge}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {items.length > 1 && (
+        <>
+          <div className="my-sent-photo-nav">
+            <button
+              type="button"
+              className="page-btn"
+              onClick={() => stepPhoto(-1)}
+              aria-label={galleryCopy.prevPhoto}
+            >
+              {galleryCopy.prevPhoto}
+            </button>
+            <span className="lightbox-counter">
+              {safeIdx + 1} / {items.length}
+            </span>
+            <button
+              type="button"
+              className="page-btn"
+              onClick={() => stepPhoto(1)}
+              aria-label={galleryCopy.nextPhoto}
+            >
+              {galleryCopy.nextPhoto}
+            </button>
+          </div>
+
+          <div className="album-filmstrip" role="listbox" aria-label="Uploaded photo previews">
+            {items.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={idx === safeIdx}
+                className={idx === safeIdx ? 'filmstrip-thumb-btn is-active' : 'filmstrip-thumb-btn'}
+                onClick={() => {
+                  setPhotoDir(idx < safeIdx ? 'prev' : 'next');
+                  setPhotoIdx(idx);
+                }}
+                aria-label={`Preview ${item.title}`}
+              >
+                <img src={item.thumbPath} alt="" width={84} height={64} decoding="async" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {fallbackNames.length > 0 && (
+        <div className="my-sent-fallback-list">
+          {fallbackNames.map((name, idx) => (
+            <span key={`${name}-${idx}`} className="my-sent-file-pill">
+              {name}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MySentHistory({
   submissions,
   lang,
   copy,
+  galleryCopy,
 }: {
   submissions: LocalGuestSubmission[];
   lang: Language;
   copy: TranslationBundle['guestbook'];
+  galleryCopy: GalleryPreviewCopy;
 }) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<SlideDirection>('next');
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const touchStartXRef = useRef<number | null>(null);
 
-  if (submissions.length === 0) {
+  const safeIndex = Math.min(index, Math.max(0, submissions.length - 1));
+  const current = submissions[safeIndex] ?? null;
+
+  const previewItems = useMemo(() => {
+    if (!current) {
+      return [];
+    }
+    return buildSentPreviewItems(
+      current,
+      formatWishDate(current.createdAt, lang, copy.justNow)
+    );
+  }, [current, lang, copy.justNow]);
+
+  if (!current) {
     return null;
   }
 
-  const safeIndex = Math.min(index, submissions.length - 1);
-  const current = submissions[safeIndex];
+  const fallbackNames = current.photos
+    .filter((photo) => !photo.dataUrl)
+    .map((photo) => photo.name);
   const animClass =
     direction === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
 
   function stepMine(delta: number): void {
     setDirection(delta < 0 ? 'prev' : 'next');
+    setLightboxIdx(null);
     setIndex((prev) => (prev + delta + submissions.length) % submissions.length);
   }
 
@@ -128,24 +284,13 @@ function MySentHistory({
 
           {current.wishMessage && <p className="wish-showcase-quote">{current.wishMessage}</p>}
 
-          {current.photos.length > 0 && (
-            <div className="my-sent-photos-grid">
-              {current.photos.map((photo, idx) =>
-                photo.dataUrl ? (
-                  <img
-                    key={`${current.id}-${idx}`}
-                    src={photo.dataUrl}
-                    alt={photo.name}
-                    className="my-sent-thumb"
-                  />
-                ) : (
-                  <span key={`${current.id}-${idx}`} className="my-sent-file-pill">
-                    {photo.name}
-                  </span>
-                )
-              )}
-            </div>
-          )}
+          <MySentPhotoAlbum
+            key={current.id}
+            items={previewItems}
+            fallbackNames={fallbackNames}
+            galleryCopy={galleryCopy}
+            onOpenLightbox={(photoIndex) => setLightboxIdx(photoIndex)}
+          />
         </article>
       </div>
 
@@ -172,6 +317,14 @@ function MySentHistory({
           </button>
         </div>
       )}
+
+      <LightboxDialog
+        items={previewItems}
+        activeIndex={lightboxIdx}
+        copy={galleryCopy}
+        onClose={() => setLightboxIdx(null)}
+        onNavigate={setLightboxIdx}
+      />
     </section>
   );
 }
@@ -304,6 +457,7 @@ export function GuestbookSection({
   refreshTick,
   lang,
   copy,
+  galleryCopy,
 }: GuestbookSectionProps) {
   const [currentWish, setCurrentWish] = useState<PublicWishItem | null>(null);
   const [page, setPage] = useState(1);
@@ -365,7 +519,12 @@ export function GuestbookSection({
 
   return (
     <>
-      <MySentHistory submissions={mySubmissions} lang={lang} copy={copy} />
+      <MySentHistory
+        submissions={mySubmissions}
+        lang={lang}
+        copy={copy}
+        galleryCopy={galleryCopy}
+      />
 
       <section
         id="guestbook"

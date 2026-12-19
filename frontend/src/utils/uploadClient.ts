@@ -58,6 +58,10 @@ function buildApiUrl(apiBaseUrl: string, path: string): string {
   return apiBaseUrl ? `${apiBaseUrl}${path}` : path;
 }
 
+export function isUploadAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
 export async function fetchServerCapabilities(apiBaseUrl: string): Promise<ServerCapabilities> {
   const response = await fetch(buildApiUrl(apiBaseUrl, '/api/health'));
   if (!response.ok) {
@@ -92,12 +96,14 @@ export async function requestPresignedUploads(
     passcode: string;
     honeypot: string;
     files: Array<{ fileName: string; contentType: string; sizeBytes: number }>;
-  }
+  },
+  signal?: AbortSignal
 ): Promise<PresignBatchResponse> {
   const response = await fetch(buildApiUrl(apiBaseUrl, '/api/uploads/presign'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+    signal,
   });
   const data = (await response.json()) as PresignBatchResponse;
   if (!response.ok || !data.ok) {
@@ -114,10 +120,24 @@ export function uploadFileToR2WithProgress(
   uploadUrl: string,
   file: File,
   contentType: string,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Upload cancelled by guest.', 'AbortError'));
+      return;
+    }
+
     const xhr = new XMLHttpRequest();
+    const handleAbortSignal = () => {
+      xhr.abort();
+    };
+    const cleanupSignal = () => {
+      signal?.removeEventListener('abort', handleAbortSignal);
+    };
+    signal?.addEventListener('abort', handleAbortSignal, { once: true });
+
     xhr.open('PUT', uploadUrl);
     xhr.setRequestHeader('Content-Type', contentType);
 
@@ -128,6 +148,7 @@ export function uploadFileToR2WithProgress(
     });
 
     xhr.addEventListener('load', () => {
+      cleanupSignal();
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress(100);
         resolve();
@@ -136,7 +157,13 @@ export function uploadFileToR2WithProgress(
       }
     });
 
+    xhr.addEventListener('abort', () => {
+      cleanupSignal();
+      reject(new DOMException('Upload cancelled by guest.', 'AbortError'));
+    });
+
     xhr.addEventListener('error', () => {
+      cleanupSignal();
       reject(new Error(`Network error while uploading ${file.name}. Please retry.`));
     });
 
@@ -146,12 +173,14 @@ export function uploadFileToR2WithProgress(
 
 export async function submitWishRecord(
   apiBaseUrl: string,
-  payload: WishSubmitPayload
+  payload: WishSubmitPayload,
+  signal?: AbortSignal
 ): Promise<WishSubmitResponse> {
   const response = await fetch(buildApiUrl(apiBaseUrl, '/api/wishes'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+    signal,
   });
   const data = (await response.json()) as WishSubmitResponse;
   if (!response.ok || !data.ok) {

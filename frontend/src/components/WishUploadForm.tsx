@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
 import {
   createMiniPreviewDataUrl,
@@ -6,14 +7,21 @@ import {
 } from '../utils/localSubmissions';
 import {
   fetchServerCapabilities,
+  isUploadAbortError,
   requestPresignedUploads,
   submitWishRecord,
   uploadFileToR2WithProgress,
   type ServerCapabilities,
 } from '../utils/uploadClient';
+import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
 // #region Form Types & Constants
+type GalleryPreviewCopy = Pick<
+  TranslationBundle['gallery'],
+  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto'
+>;
+
 interface SelectedPhotoItem {
   id: string;
   file: File;
@@ -28,6 +36,7 @@ interface WishUploadFormProps {
   initialPasscode: string;
   source: string;
   copy: TranslationBundle['wishForm'];
+  galleryCopy: GalleryPreviewCopy;
   onWishSubmitted?: (entry: LocalGuestSubmission) => void;
 }
 
@@ -80,6 +89,30 @@ function revokeAndFilterPhoto(prev: SelectedPhotoItem[], id: string): SelectedPh
   return prev.filter((item) => item.id !== id);
 }
 
+function resetPhotoQueueProgress(prev: SelectedPhotoItem[]): SelectedPhotoItem[] {
+  return prev.map((item) => ({ ...item, progress: 0, status: 'queued' }));
+}
+
+function replacePhotoInList(
+  prev: SelectedPhotoItem[],
+  targetId: string,
+  nextFile: File
+): SelectedPhotoItem[] {
+  return prev.map((item) => {
+    if (item.id !== targetId) {
+      return item;
+    }
+    URL.revokeObjectURL(item.previewUrl);
+    return {
+      id: crypto.randomUUID(),
+      file: nextFile,
+      previewUrl: URL.createObjectURL(nextFile),
+      progress: 0,
+      status: 'queued',
+    };
+  });
+}
+
 function applyPhotoProgressUpdate(
   prev: SelectedPhotoItem[],
   photoId: string,
@@ -115,6 +148,7 @@ async function uploadSelectedFilesSequential(
   passcode: string,
   honeypot: string,
   photos: SelectedPhotoItem[],
+  signal: AbortSignal,
   onProgress: (photoId: string, percent: number, status: SelectedPhotoItem['status']) => void
 ): Promise<{
   submissionId?: string;
@@ -124,15 +158,19 @@ async function uploadSelectedFilesSequential(
     return { uploadedRefs: [] };
   }
 
-  const presign = await requestPresignedUploads(apiBaseUrl, {
-    passcode,
-    honeypot,
-    files: photos.map((item) => ({
-      fileName: item.file.name,
-      contentType: resolveImageMime(item.file),
-      sizeBytes: item.file.size,
-    })),
-  });
+  const presign = await requestPresignedUploads(
+    apiBaseUrl,
+    {
+      passcode,
+      honeypot,
+      files: photos.map((item) => ({
+        fileName: item.file.name,
+        contentType: resolveImageMime(item.file),
+        sizeBytes: item.file.size,
+      })),
+    },
+    signal
+  );
 
   const uploadedRefs: Array<{ objectKey: string; originalName: string }> = [];
 
@@ -141,13 +179,17 @@ async function uploadSelectedFilesSequential(
     const target = presign.uploads[i];
     onProgress(item.id, 0, 'uploading');
     try {
-      await uploadFileToR2WithProgress(target.uploadUrl, item.file, target.contentType, (pct) =>
-        onProgress(item.id, pct, 'uploading')
+      await uploadFileToR2WithProgress(
+        target.uploadUrl,
+        item.file,
+        target.contentType,
+        (pct) => onProgress(item.id, pct, 'uploading'),
+        signal
       );
       onProgress(item.id, 100, 'done');
       uploadedRefs.push({ objectKey: target.objectKey, originalName: target.originalName });
     } catch (err) {
-      onProgress(item.id, item.progress, 'error');
+      onProgress(item.id, item.progress, isUploadAbortError(err) ? 'queued' : 'error');
       throw err;
     }
   }
@@ -190,16 +232,116 @@ function validateWishBeforeSubmit(
   }
   return null;
 }
+
+function parsePickedPhotoBatch(
+  fileList: FileList | null,
+  existingCount: number,
+  capabilities: ServerCapabilities
+): { items: SelectedPhotoItem[]; error: string | null } {
+  const picked = Array.from(fileList ?? []);
+  if (picked.length === 0) {
+    return { items: [], error: null };
+  }
+  const validationError = validateNewPhotoBatch(picked, existingCount, capabilities);
+  if (validationError) {
+    return { items: [], error: validationError };
+  }
+  const items: SelectedPhotoItem[] = picked.map((file) => ({
+    id: crypto.randomUUID(),
+    file,
+    previewUrl: URL.createObjectURL(file),
+    progress: 0,
+    status: 'queued',
+  }));
+  return { items, error: null };
+}
+
+function parseReplacementPhoto(
+  fileList: FileList | null,
+  targetId: string | null,
+  capabilities: ServerCapabilities
+): { file: File | null; error: string | null } {
+  const replacement = fileList?.[0] ?? null;
+  if (!replacement || !targetId) {
+    return { file: null, error: null };
+  }
+  const validationError = validateNewPhotoBatch([replacement], 0, capabilities);
+  if (validationError) {
+    return { file: null, error: validationError };
+  }
+  return { file: replacement, error: null };
+}
+
+async function runWishUploadTransaction(params: {
+  apiBaseUrl: string;
+  passcode: string;
+  honeypot: string;
+  guestName: string;
+  wishMessage: string;
+  source: string;
+  photos: SelectedPhotoItem[];
+  signal: AbortSignal;
+  stoppedNotice: string;
+  onProgress: (id: string, pct: number, status: SelectedPhotoItem['status']) => void;
+  onAborted: () => void;
+  onSuccess: (count: number, snapshot: LocalGuestSubmission) => void;
+  onError: (message: string, requirePasscodeField: boolean) => void;
+}): Promise<void> {
+  try {
+    const { submissionId, uploadedRefs } = await uploadSelectedFilesSequential(
+      params.apiBaseUrl,
+      params.passcode,
+      params.honeypot,
+      params.photos,
+      params.signal,
+      params.onProgress
+    );
+
+    const res = await submitWishRecord(
+      params.apiBaseUrl,
+      {
+        submissionId,
+        passcode: params.passcode,
+        honeypot: params.honeypot,
+        guestName: params.guestName,
+        wishMessage: params.wishMessage,
+        source: params.source,
+        files: uploadedRefs,
+      },
+      params.signal
+    );
+    const snapshot = await buildSubmittedSnapshot(
+      res.submissionId ?? submissionId ?? crypto.randomUUID(),
+      params.guestName,
+      params.wishMessage,
+      params.photos
+    );
+    params.onSuccess(res.uploadedCount ?? uploadedRefs.length, snapshot);
+  } catch (err) {
+    if (isUploadAbortError(err)) {
+      params.onAborted();
+      return;
+    }
+    const msg = formatErrorMessage(err, 'Upload failed. Please try again.');
+    params.onError(msg, msg.toLowerCase().includes('passcode'));
+  }
+}
 // #endregion
 
 // #region Subcomponents
 function PhotoPreviewGrid({
   photos,
   isSubmitting,
+  changePhotoLabel,
+  onPreview,
+  onReplace,
   onRemove,
 }: {
   photos: SelectedPhotoItem[];
   isSubmitting: boolean;
+  changePhotoLabel: string;
+  onPreview: (index: number) => void;
+  onReplace: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
   if (photos.length === 0) {
@@ -208,9 +350,16 @@ function PhotoPreviewGrid({
 
   return (
     <ul className="selected-photos-grid" aria-label="Selected original photos">
-      {photos.map((item) => (
+      {photos.map((item, idx) => (
         <li key={item.id} className="selected-photo-card">
-          <img src={item.previewUrl} alt={item.file.name} className="selected-photo-thumb" />
+          <button
+            type="button"
+            className="selected-photo-thumb-btn"
+            onClick={() => onPreview(idx)}
+            aria-label={`Preview ${item.file.name}`}
+          >
+            <img src={item.previewUrl} alt={item.file.name} className="selected-photo-thumb" />
+          </button>
           <div className="selected-photo-info">
             <span className="selected-photo-name">{item.file.name}</span>
             <span className="selected-photo-size">{formatFileSizeMb(item.file.size)}</span>
@@ -224,18 +373,70 @@ function PhotoPreviewGrid({
             )}
           </div>
           {!isSubmitting && (
-            <button
-              type="button"
-              className="remove-photo-btn"
-              onClick={() => onRemove(item.id)}
-              aria-label={`Remove ${item.file.name}`}
-            >
-              ×
-            </button>
+            <div className="selected-photo-actions">
+              <button
+                type="button"
+                className="change-photo-btn"
+                onClick={() => onReplace(item.id)}
+                aria-label={`Change ${item.file.name}`}
+              >
+                {changePhotoLabel}
+              </button>
+              <button
+                type="button"
+                className="remove-photo-btn"
+                onClick={() => onRemove(item.id)}
+                aria-label={`Remove ${item.file.name}`}
+              >
+                ×
+              </button>
+            </div>
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function ConfirmWishPanel({
+  guestName,
+  wishMessage,
+  photoCount,
+  copy,
+  onConfirmSend,
+  onEditPhotos,
+}: {
+  guestName: string;
+  wishMessage: string;
+  photoCount: number;
+  copy: TranslationBundle['wishForm'];
+  onConfirmSend: () => void;
+  onEditPhotos: () => void;
+}) {
+  return (
+    <div className="confirm-review-panel" role="region" aria-label={copy.confirmTitle}>
+      <h3 className="confirm-review-title">{copy.confirmTitle}</h3>
+      <p className="confirm-review-subtitle">{copy.confirmSubtitle}</p>
+
+      <div className="confirm-review-summary">
+        <strong>{guestName.trim()}</strong>
+        {wishMessage.trim() && <p className="confirm-review-message">{wishMessage.trim()}</p>}
+        {photoCount > 0 && (
+          <span className="guestbook-photo-badge">
+            {photoCount} {copy.confirmPhotosCountTail}
+          </span>
+        )}
+      </div>
+
+      <div className="confirm-review-actions">
+        <button type="button" className="btn-primary" onClick={onConfirmSend}>
+          {copy.confirmSendBtn}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onEditPhotos}>
+          {copy.confirmEditBtn}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -300,24 +501,34 @@ interface WishFormBodyProps {
   wishMessage: string;
   honeypot: string;
   photos: SelectedPhotoItem[];
+  isConfirming: boolean;
   isSubmitting: boolean;
+  statusBanner: string;
   errorBanner: string;
   onGuestNameChange: (val: string) => void;
   onPasscodeChange: (val: string) => void;
   onWishMessageChange: (val: string) => void;
   onHoneypotChange: (val: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onPreviewPhoto: (index: number) => void;
+  onReplacePhoto: (id: string) => void;
   onRemovePhoto: (id: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onRequestConfirm: (event: FormEvent<HTMLFormElement>) => void;
+  onConfirmSend: () => void;
+  onCancelConfirm: () => void;
+  onStopUpload: () => void;
+  onDiscardAll: () => void;
 }
 
 function WishFormBody(props: WishFormBodyProps) {
+  const hasDraftContent = props.photos.length > 0 || props.wishMessage.trim().length > 0;
+
   return (
     <form
       className="wish-form"
       method="POST"
       aria-labelledby={props.headingId}
-      onSubmit={props.onSubmit}
+      onSubmit={props.onRequestConfirm}
     >
       <div className="visually-hidden" aria-hidden="true">
         <label htmlFor="guest-website">Leave empty</label>
@@ -416,8 +627,17 @@ function WishFormBody(props: WishFormBodyProps) {
       <PhotoPreviewGrid
         photos={props.photos}
         isSubmitting={props.isSubmitting}
+        changePhotoLabel={props.copy.changePhotoBtn}
+        onPreview={props.onPreviewPhoto}
+        onReplace={props.onReplacePhoto}
         onRemove={props.onRemovePhoto}
       />
+
+      {props.statusBanner && (
+        <div role="status" aria-live="polite" className="info-banner">
+          {props.statusBanner}
+        </div>
+      )}
 
       <div
         role="status"
@@ -427,11 +647,146 @@ function WishFormBody(props: WishFormBodyProps) {
         {props.errorBanner}
       </div>
 
-      <button type="submit" className="btn-primary submit-wish-btn" disabled={props.isSubmitting}>
-        {props.isSubmitting ? props.copy.submitBusy : props.copy.submitIdle}
-      </button>
+      {props.isConfirming && !props.isSubmitting && (
+        <ConfirmWishPanel
+          guestName={props.guestName}
+          wishMessage={props.wishMessage}
+          photoCount={props.photos.length}
+          copy={props.copy}
+          onConfirmSend={props.onConfirmSend}
+          onEditPhotos={props.onCancelConfirm}
+        />
+      )}
+
+      {!props.isConfirming && (
+        <div className="wish-form-submit-row">
+          <button type="submit" className="btn-primary submit-wish-btn" disabled={props.isSubmitting}>
+            {props.isSubmitting ? props.copy.submitBusy : props.copy.submitIdle}
+          </button>
+
+          {props.isSubmitting && (
+            <button
+              type="button"
+              className="btn-danger-outline"
+              onClick={props.onStopUpload}
+            >
+              {props.copy.stopUploadBtn}
+            </button>
+          )}
+
+          {!props.isSubmitting && hasDraftContent && (
+            <button
+              type="button"
+              className="ghost-skip-btn"
+              onClick={props.onDiscardAll}
+            >
+              {props.copy.discardAllBtn}
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
+}
+// #endregion
+
+// #region Main Wish & Photo Upload Form Component
+function useWishPhotoSelection(
+  capabilities: ServerCapabilities,
+  photoCountLabel: string,
+  onClearFeedback: () => void,
+  onError: (message: string) => void
+) {
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceTargetIdRef = useRef<string | null>(null);
+  const [photos, setPhotos] = useState<SelectedPhotoItem[]>([]);
+  const photosRef = useRef<SelectedPhotoItem[]>([]);
+  photosRef.current = photos;
+  const [previewIdx, setPreviewIdx] = useState<number | null>(null);
+
+  const previewItems = useMemo<GalleryItem[]>(
+    () =>
+      photos.map((item) => ({
+        id: item.id,
+        chapter: 'memories',
+        title: item.file.name,
+        caption: formatFileSizeMb(item.file.size),
+        dateLabel: photoCountLabel,
+        thumbPath: item.previewUrl,
+        fullPath: item.previewUrl,
+        width: 960,
+        height: 720,
+      })),
+    [photos, photoCountLabel]
+  );
+
+  useEffect(() => {
+    return () => {
+      photosRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    };
+  }, []);
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
+    const result = parsePickedPhotoBatch(event.target.files, photos.length, capabilities);
+    event.target.value = '';
+    if (result.error) {
+      onError(result.error);
+      return;
+    }
+    if (result.items.length === 0) {
+      return;
+    }
+    onClearFeedback();
+    setPhotos((prev) => [...prev, ...result.items]);
+  }
+
+  function triggerPhotoReplace(targetId: string): void {
+    replaceTargetIdRef.current = targetId;
+    replaceInputRef.current?.click();
+  }
+
+  function handleReplaceFileSelected(event: ChangeEvent<HTMLInputElement>): void {
+    const targetId = replaceTargetIdRef.current;
+    replaceTargetIdRef.current = null;
+    const result = parseReplacementPhoto(event.target.files, targetId, capabilities);
+    event.target.value = '';
+    if (result.error) {
+      onError(result.error);
+      return;
+    }
+    if (!result.file || !targetId) {
+      return;
+    }
+    const nextFile = result.file;
+    onClearFeedback();
+    setPhotos((prev) => replacePhotoInList(prev, targetId, nextFile));
+  }
+
+  function removePhoto(id: string): void {
+    onClearFeedback();
+    setPreviewIdx(null);
+    setPhotos((prev) => revokeAndFilterPhoto(prev, id));
+  }
+
+  function clearPhotos(): void {
+    photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    setPreviewIdx(null);
+    setPhotos([]);
+  }
+
+  return {
+    replaceInputRef,
+    photos,
+    setPhotos,
+    previewIdx,
+    setPreviewIdx,
+    previewItems,
+    handleFileChange,
+    triggerPhotoReplace,
+    handleReplaceFileSelected,
+    removePhoto,
+    clearPhotos,
+  };
 }
 // #endregion
 
@@ -442,9 +797,11 @@ export function WishUploadForm({
   initialPasscode,
   source,
   copy,
+  galleryCopy,
   onWishSubmitted,
 }: WishUploadFormProps) {
   const headingId = useId();
+  const abortControllerRef = useRef<AbortController | null>(null);
   const [capabilities, setCapabilities] = useState<ServerCapabilities>({
     passcodeRequired: defaultPasscodeRequired,
     maxFilesPerSubmission: 10,
@@ -455,15 +812,25 @@ export function WishUploadForm({
   const [forceShowPasscode, setForceShowPasscode] = useState(false);
   const [wishMessage, setWishMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
-  const [photos, setPhotos] = useState<SelectedPhotoItem[]>([]);
-  const photosRef = useRef<SelectedPhotoItem[]>([]);
-  photosRef.current = photos;
+  const [isConfirming, setIsConfirming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusBanner, setStatusBanner] = useState('');
   const [errorBanner, setErrorBanner] = useState('');
   const [successInfo, setSuccessInfo] = useState<{
     count: number;
     snapshot: LocalGuestSubmission;
   } | null>(null);
+
+  const photoState = useWishPhotoSelection(
+    capabilities,
+    copy.confirmPhotosCountTail,
+    () => {
+      setErrorBanner('');
+      setStatusBanner('');
+      setIsConfirming(false);
+    },
+    setErrorBanner
+  );
 
   useEffect(() => {
     fetchServerCapabilities(apiBaseUrl)
@@ -475,88 +842,73 @@ export function WishUploadForm({
 
   useEffect(() => {
     return () => {
-      photosRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+      abortControllerRef.current?.abort();
     };
   }, []);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
-    const picked = Array.from(event.target.files ?? []);
-    if (picked.length === 0) {
-      return;
-    }
-    const validationError = validateNewPhotoBatch(picked, photos.length, capabilities);
-    event.target.value = '';
-    if (validationError) {
-      setErrorBanner(validationError);
-      return;
-    }
-
-    setErrorBanner('');
-    const nextItems: SelectedPhotoItem[] = picked.map((file) => ({
-      id: crypto.randomUUID(),
-      file,
-      previewUrl: URL.createObjectURL(file),
-      progress: 0,
-      status: 'queued',
-    }));
-    setPhotos((prev) => [...prev, ...nextItems]);
-  }
-
   function resetFormForMore(): void {
-    photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
-    setPhotos([]);
+    photoState.clearPhotos();
     setWishMessage('');
+    setIsConfirming(false);
+    setStatusBanner('');
     setSuccessInfo(null);
     setErrorBanner('');
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  function handleRequestConfirm(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const cleanName = guestName.trim();
-    const cleanWish = wishMessage.trim();
-    const validationError = validateWishBeforeSubmit(cleanName, cleanWish, photos.length, copy);
+    const validationError = validateWishBeforeSubmit(
+      guestName.trim(),
+      wishMessage.trim(),
+      photoState.photos.length,
+      copy
+    );
     if (validationError) {
       setErrorBanner(validationError);
       return;
     }
-
     setErrorBanner('');
-    setIsSubmitting(true);
-    try {
-      const { submissionId, uploadedRefs } = await uploadSelectedFilesSequential(
-        apiBaseUrl,
-        passcode,
-        honeypot,
-        photos,
-        (id, pct, status) => setPhotos((prev) => applyPhotoProgressUpdate(prev, id, pct, status))
-      );
+    setStatusBanner('');
+    setIsConfirming(true);
+  }
 
-      const res = await submitWishRecord(apiBaseUrl, {
-        submissionId,
-        passcode,
-        honeypot,
-        guestName: cleanName,
-        wishMessage: cleanWish,
-        source,
-        files: uploadedRefs,
-      });
-      const snapshot = await buildSubmittedSnapshot(
-        res.submissionId ?? submissionId ?? crypto.randomUUID(),
-        cleanName,
-        cleanWish,
-        photos
-      );
-      onWishSubmitted?.(snapshot);
-      setSuccessInfo({ count: res.uploadedCount ?? uploadedRefs.length, snapshot });
-    } catch (err) {
-      const msg = formatErrorMessage(err, 'Upload failed. Please try again.');
-      if (msg.toLowerCase().includes('passcode')) {
-        setForceShowPasscode(true);
-      }
-      setErrorBanner(msg);
-    } finally {
-      setIsSubmitting(false);
-    }
+  async function executeUploadSubmission(): Promise<void> {
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsConfirming(false);
+    setErrorBanner('');
+    setStatusBanner('');
+    setIsSubmitting(true);
+
+    await runWishUploadTransaction({
+      apiBaseUrl,
+      passcode,
+      honeypot,
+      guestName: guestName.trim(),
+      wishMessage: wishMessage.trim(),
+      source,
+      photos: photoState.photos,
+      signal: controller.signal,
+      stoppedNotice: copy.uploadStoppedNotice,
+      onProgress: (id, pct, status) =>
+        photoState.setPhotos((prev) => applyPhotoProgressUpdate(prev, id, pct, status)),
+      onAborted: () => {
+        photoState.setPhotos((prev) => resetPhotoQueueProgress(prev));
+        setStatusBanner(copy.uploadStoppedNotice);
+      },
+      onSuccess: (count, snapshot) => {
+        onWishSubmitted?.(snapshot);
+        setSuccessInfo({ count, snapshot });
+      },
+      onError: (msg, needsPasscode) => {
+        setForceShowPasscode((prev) => prev || needsPasscode);
+        setErrorBanner(msg);
+      },
+    });
+
+    abortControllerRef.current = null;
+    setIsSubmitting(false);
   }
 
   const hasEmbeddedPasscode = initialPasscode.trim().length > 0;
@@ -573,6 +925,16 @@ export function WishUploadForm({
         </h2>
         <p className="section-subtitle">{copy.subtitle}</p>
       </div>
+
+      <input
+        ref={photoState.replaceInputRef}
+        type="file"
+        accept="image/*"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={photoState.handleReplaceFileSelected}
+      />
 
       {successInfo ? (
         <WishSuccessPanel
@@ -591,18 +953,46 @@ export function WishUploadForm({
           passcode={passcode}
           wishMessage={wishMessage}
           honeypot={honeypot}
-          photos={photos}
+          photos={photoState.photos}
+          isConfirming={isConfirming}
           isSubmitting={isSubmitting}
+          statusBanner={statusBanner}
           errorBanner={errorBanner}
-          onGuestNameChange={setGuestName}
-          onPasscodeChange={setPasscode}
-          onWishMessageChange={setWishMessage}
+          onGuestNameChange={(val) => {
+            setIsConfirming(false);
+            setGuestName(val);
+          }}
+          onPasscodeChange={(val) => {
+            setIsConfirming(false);
+            setPasscode(val);
+          }}
+          onWishMessageChange={(val) => {
+            setIsConfirming(false);
+            setWishMessage(val);
+          }}
           onHoneypotChange={setHoneypot}
-          onFileChange={handleFileChange}
-          onRemovePhoto={(id) => setPhotos((prev) => revokeAndFilterPhoto(prev, id))}
-          onSubmit={(e) => void handleSubmit(e)}
+          onFileChange={photoState.handleFileChange}
+          onPreviewPhoto={(idx) => photoState.setPreviewIdx(idx)}
+          onReplacePhoto={photoState.triggerPhotoReplace}
+          onRemovePhoto={(id) => {
+            setIsConfirming(false);
+            photoState.removePhoto(id);
+          }}
+          onRequestConfirm={handleRequestConfirm}
+          onConfirmSend={() => void executeUploadSubmission()}
+          onCancelConfirm={() => setIsConfirming(false)}
+          onStopUpload={() => abortControllerRef.current?.abort()}
+          onDiscardAll={resetFormForMore}
         />
       )}
+
+      <LightboxDialog
+        items={photoState.previewItems}
+        activeIndex={photoState.previewIdx}
+        copy={galleryCopy}
+        onClose={() => photoState.setPreviewIdx(null)}
+        onNavigate={photoState.setPreviewIdx}
+      />
     </section>
   );
 }

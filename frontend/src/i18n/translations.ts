@@ -92,6 +92,15 @@ export interface TranslationBundle {
     sendAnother: string;
     errEnterName: string;
     errWriteOrAttach: string;
+    confirmTitle: string;
+    confirmSubtitle: string;
+    confirmSendBtn: string;
+    confirmEditBtn: string;
+    stopUploadBtn: string;
+    discardAllBtn: string;
+    changePhotoBtn: string;
+    uploadStoppedNotice: string;
+    confirmPhotosCountTail: string;
   };
   guestbook: {
     mySentEyebrow: string;
@@ -255,6 +264,15 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       sendAnother: 'Send Another Wish or Photo',
       errEnterName: 'Please enter your name before sending.',
       errWriteOrAttach: 'Please write a wedding wish or attach at least one photo.',
+      confirmTitle: 'Confirm Before Sending',
+      confirmSubtitle: 'Please review your wish and photos. You can still swap photos or cancel.',
+      confirmSendBtn: 'Confirm & Send Now',
+      confirmEditBtn: 'Go Back & Change Photos',
+      stopUploadBtn: 'Stop Sending & Change Photos',
+      discardAllBtn: 'Clear Form',
+      changePhotoBtn: 'Change',
+      uploadStoppedNotice: 'Sending was paused before completion. You can change your photos or send again when ready.',
+      confirmPhotosCountTail: 'original photo(s) attached',
     },
     guestbook: {
       mySentEyebrow: 'Saved on This Device',
@@ -390,6 +408,15 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       sendAnother: 'ሌላ ምኞት ወይም ፎቶ ላክ',
       errEnterName: 'እባክዎ ከመላክዎ በፊት ስምዎን ያስገቡ።',
       errWriteOrAttach: 'እባክዎ መልካም ምኞት ይጻፉ ወይም ቢያንስ አንድ ፎቶ ያያይዙ።',
+      confirmTitle: 'ከመላክዎ በፊት ያረጋግጡ',
+      confirmSubtitle: 'ምኞትዎን እና ፎቶዎችዎን ይመልከቱ፤ አሁንም ፎቶ መቀየር ወይም መሰረዝ ይችላሉ።',
+      confirmSendBtn: 'አረጋግጥ እና አሁን ላክ',
+      confirmEditBtn: 'ተመለስ እና ፎቶ ቀይር',
+      stopUploadBtn: 'መላኩን አቁም እና ፎቶ ቀይር',
+      discardAllBtn: 'ሁሉንም አጥፋ',
+      changePhotoBtn: 'ቀይር',
+      uploadStoppedNotice: 'መላኩ ሳይጠናቀቅ ቆሟል። ፎቶዎችዎን መቀየር ወይም እንደገና መላክ ይችላሉ።',
+      confirmPhotosCountTail: 'ዋና ፎቶ(ዎች) ተያይዘዋል',
     },
     guestbook: {
       mySentEyebrow: 'በዚህ ስልክ የተቀመጠ',

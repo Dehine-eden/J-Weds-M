@@ -167,6 +167,7 @@ export function App() {
           initialPasscode={launchParams.code}
           source={launchParams.source}
           copy={copy.wishForm}
+          galleryCopy={copy.gallery}
           onWishSubmitted={handleWishSubmitted}
         />
         <GuestbookSection
@@ -175,6 +176,7 @@ export function App() {
           refreshTick={guestbookRefreshTick}
           lang={lang}
           copy={copy.guestbook}
+          galleryCopy={copy.gallery}
         />
       </main>
 
