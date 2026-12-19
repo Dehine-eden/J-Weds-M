@@ -9,6 +9,9 @@ export interface GalleryManifestItem {
   title: string;
   caption: string;
   dateLabel: string;
+  titleAm?: string;
+  captionAm?: string;
+  dateLabelAm?: string;
   thumbPath: string;
   fullPath: string;
   width: number;
@@ -35,6 +38,16 @@ interface RealPhotoEntry {
 interface CliMediaOptions {
   customDir: string | null;
   heroFileName: string | null;
+  ogFileName: string | null;
+}
+
+interface RealPhotoPreset {
+  title: string;
+  caption: string;
+  dateLabel: string;
+  titleAm: string;
+  captionAm: string;
+  dateLabelAm: string;
 }
 
 const SUPPORTED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.heic', '.heif']);
@@ -42,66 +55,102 @@ const NATURAL_SORT = new Intl.Collator(undefined, { numeric: true, sensitivity: 
 // #endregion
 
 // #region Editorial Metadata Presets & Placeholder Blueprint
-const REAL_PHOTO_PRESETS: Array<{ title: string; caption: string; dateLabel: string }> = [
+const REAL_PHOTO_PRESETS: RealPhotoPreset[] = [
   {
     title: 'Golden Hour Portraits',
     caption: 'A quiet moment captured in warm natural light.',
     dateLabel: 'Engagement Photoshoot',
+    titleAm: 'የምሽት ወርቃማ ብርሃን',
+    captionAm: 'በተፈጥሮ ውብ ብርሃን የተነሳ የፍቅር ትዝታ።',
+    dateLabelAm: 'የእጮኝነት ፎቶ',
   },
   {
     title: 'Walking Together',
     caption: 'Stepping side by side into a lifetime of love.',
     dateLabel: 'Couple Session',
+    titleAm: 'አብሮ መራመድ',
+    captionAm: 'ወደ ዘላለማዊ ፍቅር ጎን ለጎን የተጀመረ ጉዞ።',
+    dateLabelAm: 'የሙሽሮች ጊዜ',
   },
   {
     title: 'Shared Smiles',
     caption: 'Joyful laughter from our pre-wedding celebration.',
     dateLabel: 'Memorable Moment',
+    titleAm: 'የጋራ ፈገግታ',
+    captionAm: 'ከሰርጋችን በፊት በደስታ የተነሳ ውብ ሳቅ።',
+    dateLabelAm: 'ውብ ትዝታ',
   },
   {
     title: 'Beside One Another',
     caption: 'A calm frame filled with gratitude and grace.',
     dateLabel: 'Engagement Story',
+    titleAm: 'ጎን ለጎን',
+    captionAm: 'በምስጋና እና በጸጋ የተሞላ ረጋ ያለ ትዝታ።',
+    dateLabelAm: 'የፍቅር ታሪክ',
   },
   {
     title: 'Timeless Elegance',
     caption: 'Every glance tells the story of how we met.',
     dateLabel: 'Editorial Frame',
+    titleAm: 'ዘላለማዊ ውበት',
+    captionAm: 'እያንዳንዱ እይታ የመተዋወቃችንን ታሪክ ይናገራል።',
+    dateLabelAm: 'ልዩ ፎቶ',
   },
   {
     title: 'Hand in Hand',
     caption: 'Celebrating peace, love, and a promised future.',
     dateLabel: 'Pre-Wedding',
+    titleAm: 'እጅ ለእጅ ተያይዘን',
+    captionAm: 'ሰላምን፣ ፍቅርን እና የተስፋ ዘመንን እያከበርን።',
+    dateLabelAm: 'ቅድመ-ሰርግ',
   },
   {
     title: 'Warm Embrace',
     caption: 'Held close before our families and loved ones.',
     dateLabel: 'Engagement Memories',
+    titleAm: 'ሞቅ ያለ እቅፍ',
+    captionAm: 'በቤተሰብ እና በወዳጆች ፊት የተሰማ ፍቅር።',
+    dateLabelAm: 'የእጮኝነት ትዝታ',
   },
   {
     title: 'Sunlit Joy',
     caption: 'Smiling into the bright days ahead together.',
     dateLabel: 'Afternoon Glow',
+    titleAm: 'ብሩህ ደስታ',
+    captionAm: 'ወደፊት የሚጠብቁንን ብሩህ ቀናት በፈገግታ እያየን።',
+    dateLabelAm: 'የከሰዓት ብርሃን',
   },
   {
     title: 'Sacred Covenant',
     caption: 'Guided by faith, kindness, and lifelong devotion.',
     dateLabel: 'Blessing Day',
+    titleAm: 'ቅዱስ ቃል ኪዳን',
+    captionAm: 'በእምነት፣ በቸርነት እና በታማኝነት የተመራ።',
+    dateLabelAm: 'የምርቃት ቀን',
   },
   {
     title: 'Candid Happiness',
     caption: 'Natural, unscripted joy between the two of us.',
     dateLabel: 'Candid Frame',
+    titleAm: 'ተፈጥሯዊ ደስታ',
+    captionAm: 'በመካከላችን ያለ ድንገተኛ እና እውነተኛ ደስታ።',
+    dateLabelAm: 'ቀጥተኛ ትዝታ',
   },
   {
     title: 'Evening Glow',
     caption: 'Golden light and quiet whispers as dusk settles.',
     dateLabel: 'Sunset Portrait',
+    titleAm: 'የምሽት ጸዳል',
+    captionAm: 'ፀሐይ ስትጠልቅ በወርቃማ ብርሃን የተነሳ ፎቶ።',
+    dateLabelAm: 'የምሽት ፎቶ',
   },
   {
     title: 'Always Forever',
     caption: 'Thank you for walking with us toward our wedding day.',
     dateLabel: 'Our Journey',
+    titleAm: 'ለዘላለም አብረን',
+    captionAm: 'ወደ ሰርጋችን ቀን ከእኛ ጋር ስለተጓዙ እናመሰግናለን።',
+    dateLabelAm: 'ጉዟችን',
   },
 ];
 
@@ -153,6 +202,7 @@ const PLACEHOLDER_BLUEPRINT: PlaceholderVariation[] = [
 function parseMediaCliArgs(argv: string[]): CliMediaOptions {
   let customDir: string | null = null;
   let heroFileName: string | null = null;
+  let ogFileName: string | null = null;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -163,10 +213,13 @@ function parseMediaCliArgs(argv: string[]): CliMediaOptions {
     } else if (arg === '--hero' && nextValue) {
       heroFileName = nextValue.trim();
       i += 1;
+    } else if (arg === '--og' && nextValue) {
+      ogFileName = nextValue.trim();
+      i += 1;
     }
   }
 
-  return { customDir, heroFileName };
+  return { customDir, heroFileName, ogFileName };
 }
 
 function isSupportedImage(fileName: string): boolean {
@@ -258,6 +311,18 @@ function applyEditorialTone(pipeline: sharp.Sharp, tone: PlaceholderVariation['t
 }
 
 /**
+ * Exports a 1200x630 top-weighted JPEG preview image for WhatsApp / Telegram og:image cards.
+ */
+async function exportOgShareJpeg(sourcePath: string, outDir: string): Promise<void> {
+  const ogPath = path.join(outDir, 'og-share.jpg');
+  await sharp(sourcePath)
+    .rotate()
+    .resize({ width: 1200, height: 630, fit: 'cover', position: 'north' })
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toFile(ogPath);
+}
+
+/**
  * Exports an uncropped full + thumbnail WebP pair honoring EXIF orientation tags.
  */
 async function exportNaturalWebpPair(
@@ -319,13 +384,15 @@ async function exportPlaceholderCropPair(
 // #endregion
 
 // #region Manifest Builders & Entrypoint
-function selectHeroEntry(photos: RealPhotoEntry[], heroFileName: string | null): RealPhotoEntry {
-  if (heroFileName) {
-    const targetLower = heroFileName.toLowerCase();
-    const matched = photos.find((item) => item.fileName.toLowerCase() === targetLower);
-    if (matched) {
-      return matched;
-    }
+function selectNamedPhotoEntry(
+  photos: RealPhotoEntry[],
+  preferredName: string | null,
+  fallbackDefaultName: string
+): RealPhotoEntry {
+  const targetName = preferredName ?? fallbackDefaultName;
+  const matched = photos.find((item) => item.fileName.toLowerCase() === targetName.toLowerCase());
+  if (matched) {
+    return matched;
   }
   const namedHero = photos.find((item) => item.fileName.toLowerCase().startsWith('hero.'));
   return namedHero ?? photos[0];
@@ -335,12 +402,15 @@ async function buildFromRealPhotos(
   photos: RealPhotoEntry[],
   publicMediaDir: string,
   heroFileName: string | null,
+  ogFileName: string | null,
 ): Promise<{
   hero: { thumbPath: string; fullPath: string; width: number; height: number };
   items: GalleryManifestItem[];
 }> {
-  const heroEntry = selectHeroEntry(photos, heroFileName);
+  const heroEntry = selectNamedPhotoEntry(photos, heroFileName, '16.JPG');
+  const ogEntry = selectNamedPhotoEntry(photos, ogFileName, '10.JPG');
   const heroDims = await exportNaturalWebpPair(heroEntry.fullPath, publicMediaDir, 'hero-couple');
+  await exportOgShareJpeg(ogEntry.fullPath, publicMediaDir);
 
   const items: GalleryManifestItem[] = [];
   for (let idx = 0; idx < photos.length; idx += 1) {
@@ -356,6 +426,9 @@ async function buildFromRealPhotos(
       title: preset.title,
       caption: preset.caption,
       dateLabel: preset.dateLabel,
+      titleAm: preset.titleAm,
+      captionAm: preset.captionAm,
+      dateLabelAm: preset.dateLabelAm,
       thumbPath: `/media/${momentId}-thumb.webp`,
       fullPath: `/media/${momentId}-full.webp`,
       width: dims.width,
@@ -444,7 +517,12 @@ async function generateMediaAssets(): Promise<void> {
     if (photos.length === 0) {
       throw new Error(`No supported images found in ${realDir}`);
     }
-    manifest = await buildFromRealPhotos(photos, publicMediaDir, args.heroFileName);
+    manifest = await buildFromRealPhotos(
+      photos,
+      publicMediaDir,
+      args.heroFileName,
+      args.ogFileName,
+    );
     console.log(
       `Imported ${manifest.items.length} real photos + hero from ${realDir} -> ${publicMediaDir}`,
     );

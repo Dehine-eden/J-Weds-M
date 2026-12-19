@@ -460,6 +460,20 @@ body {
   box-shadow: inset 0 -2px 12px rgb(219 180 104 / 0.16);
 }
 
+@keyframes sealPulseHalo {
+  0%,
+  100% {
+    box-shadow:
+      0 8px 18px rgb(12 8 5 / 0.35),
+      0 0 0 0 rgb(219 180 104 / 0.55);
+  }
+  55% {
+    box-shadow:
+      0 8px 18px rgb(12 8 5 / 0.35),
+      0 0 0 11px rgb(219 180 104 / 0);
+  }
+}
+
 .envelope-wax-seal {
   position: absolute;
   left: 50%;
@@ -480,6 +494,12 @@ body {
   letter-spacing: 0.06em;
   box-shadow: 0 8px 18px rgb(12 8 5 / 0.35);
   transition: transform 0.25s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .envelope-stage.is-folded .envelope-wax-seal {
+    animation: sealPulseHalo 2.4s ease-in-out infinite;
+  }
 }
 
 .envelope-flap-trigger:hover .envelope-wax-seal,
@@ -1017,13 +1037,19 @@ body {
   }
 }
 
-.nav-links a:hover {
+.nav-links a:hover,
+.nav-links a.is-active {
   background: var(--bg-cream);
+  color: var(--olive-deep);
 }
 
 .nav-links a.nav-cta {
   background: var(--olive-deep);
   color: var(--bg-ivory);
+}
+
+.nav-links a.nav-cta.is-active {
+  box-shadow: 0 0 0 2px var(--gold-champagne);
 }
 
 .main-stack {
@@ -1255,6 +1281,19 @@ body {
 .countdown-cell span {
   font-size: 0.72rem;
   color: var(--ink-muted);
+}
+
+.celebration-live-banner {
+  margin-bottom: 1.35rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: 14px;
+  border: 1px solid var(--gold-champagne);
+  background: var(--bg-cream);
+  color: var(--olive-deep);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 .invite-cta-row {
@@ -1892,6 +1931,111 @@ a:focus-visible {
 .change-photo-btn:hover {
   border-color: var(--gold-champagne);
   background: var(--bg-cream);
+}
+
+.rsvp-field-label {
+  font-weight: 600;
+  color: var(--olive-deep);
+}
+
+.rsvp-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.rsvp-pill {
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.rsvp-pill:hover:not(:disabled) {
+  border-color: var(--gold-champagne);
+  background: var(--bg-cream);
+}
+
+.rsvp-pill.is-selected {
+  border-color: var(--olive-deep);
+  background: var(--olive-deep);
+  color: var(--bg-ivory);
+}
+
+.photo-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.4rem;
+  padding: 1.25rem 1rem;
+  min-height: 120px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--gold-champagne);
+  background: var(--bg-ivory);
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.photo-dropzone:hover:not(.is-disabled),
+.photo-dropzone.is-dragging {
+  background: var(--bg-cream);
+  border-color: var(--olive-deep);
+}
+
+.photo-dropzone.is-disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.dropzone-icon {
+  color: var(--gold-champagne);
+}
+
+.dropzone-title {
+  font-size: 0.96rem;
+  color: var(--olive-deep);
+}
+
+.dropzone-count-pill {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--olive-soft);
+  color: var(--olive-deep);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.dropzone-hint {
+  max-width: 44ch;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.wish-badges-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.guestbook-rsvp-badge {
+  align-self: flex-start;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgb(184 148 79 / 0.45);
+  background: var(--bg-cream);
+  color: var(--olive-deep);
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .info-banner {

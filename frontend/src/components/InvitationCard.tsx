@@ -122,7 +122,11 @@ export function InvitationCard({
             </div>
           </dl>
 
-          {!countdown.isLiveOrPast && (
+          {countdown.isLiveOrPast ? (
+            <div className="celebration-live-banner" role="status">
+              {copy.liveTodayBanner}
+            </div>
+          ) : (
             <div className="countdown-row" aria-label="Countdown to the wedding">
               <div className="countdown-cell">
                 <strong>{countdown.days}</strong>

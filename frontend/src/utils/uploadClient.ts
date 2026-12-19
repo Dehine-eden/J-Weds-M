@@ -21,12 +21,15 @@ export interface PresignBatchResponse {
   error?: string;
 }
 
+export type GuestAttendance = 'attending' | 'afar' | '';
+
 export interface WishSubmitPayload {
   submissionId?: string;
   passcode: string;
   honeypot: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   source: string;
   files: Array<{ objectKey: string; originalName: string }>;
 }
@@ -42,6 +45,7 @@ export interface PublicWishItem {
   submissionId: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   createdAt: string;
   photoCount: number;
 }

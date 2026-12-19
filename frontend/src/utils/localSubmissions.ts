@@ -1,3 +1,5 @@
+import type { GuestAttendance } from './uploadClient';
+
 // #region Local Submission Types & Constants
 export interface LocalSavedPhoto {
   name: string;
@@ -8,6 +10,7 @@ export interface LocalGuestSubmission {
   id: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   createdAt: string;
   photos: LocalSavedPhoto[];
 }

@@ -10,7 +10,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { fileTypeFromBuffer } from 'file-type';
 import type { AppConfig } from './config.js';
-import { ALLOWED_IMAGE_MIMES, sanitizeFilename } from './validation.js';
+import { ALLOWED_IMAGE_MIMES, sanitizeFilename, type GuestAttendance } from './validation.js';
 
 // #region R2 Types
 export interface PresignFileRequest {
@@ -39,6 +39,7 @@ export interface WishBackupRecord {
   submissionId: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   source: string;
   createdAt: string;
   files: VerifiedR2File[];
@@ -48,6 +49,7 @@ export interface PublicWishEntry {
   submissionId: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   createdAt: string;
   photoCount: number;
 }
@@ -309,6 +311,7 @@ async function readSinglePublicWish(
       submissionId: parsed.submissionId,
       guestName: parsed.guestName,
       wishMessage: typeof parsed.wishMessage === 'string' ? parsed.wishMessage : '',
+      attendance: parsed.attendance === 'attending' || parsed.attendance === 'afar' ? parsed.attendance : '',
       createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : '',
       photoCount: Array.isArray(parsed.files) ? parsed.files.length : 0,
     };

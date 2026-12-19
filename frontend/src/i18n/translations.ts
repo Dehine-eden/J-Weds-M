@@ -50,6 +50,7 @@ export interface TranslationBundle {
     addToCalendar: string;
     openMap: string;
     sharePhotosWishes: string;
+    liveTodayBanner: string;
   };
   schedule: {
     eyebrow: string;
@@ -105,6 +106,15 @@ export interface TranslationBundle {
     changePhotoBtn: string;
     uploadStoppedNotice: string;
     confirmPhotosCountTail: string;
+    uploadingBatchLead: string;
+    uploadingBatchOf: string;
+    attendanceLabel: string;
+    attendanceOptional: string;
+    attendanceYes: string;
+    attendanceAfar: string;
+    dropzoneTitle: string;
+    dropzoneHint: string;
+    dropzoneAddMore: string;
   };
   guestbook: {
     mySentEyebrow: string;
@@ -127,6 +137,8 @@ export interface TranslationBundle {
     justNow: string;
     seeMore: string;
     seeLess: string;
+    attendanceYesBadge: string;
+    attendanceAfarBadge: string;
   };
   footer: {
     sub: string;
@@ -202,6 +214,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       addToCalendar: 'Add to Calendar',
       openMap: 'Open Venue Map',
       sharePhotosWishes: 'Share Photos & Wishes',
+      liveTodayBanner: 'Happily Celebrating Together Today · Share Your Photos Below!',
     },
     schedule: {
       eyebrow: 'The Celebration',
@@ -283,6 +296,15 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       changePhotoBtn: 'Change',
       uploadStoppedNotice: 'Sending was paused before completion. You can change your photos or send again when ready.',
       confirmPhotosCountTail: 'original photo(s) attached',
+      uploadingBatchLead: 'Uploading photo',
+      uploadingBatchOf: 'of',
+      attendanceLabel: 'Celebration Attendance',
+      attendanceOptional: 'Optional RSVP tag',
+      attendanceYes: 'Attending in Person',
+      attendanceAfar: 'Celebrating from Afar',
+      dropzoneTitle: 'Tap to Choose or Drag & Drop Photos',
+      dropzoneHint: 'Camera photos work best. If using Google Photos or OneDrive cloud items, download a local copy first if prompted.',
+      dropzoneAddMore: 'Add more photos',
     },
     guestbook: {
       mySentEyebrow: 'Saved on This Device',
@@ -305,6 +327,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       justNow: 'Just now',
       seeMore: 'See more…',
       seeLess: 'Show less',
+      attendanceYesBadge: 'Attending in Person',
+      attendanceAfarBadge: 'Celebrating from Afar',
     },
     footer: {
       sub: 'Crafted for our celebration · Original photos archived safely',
@@ -352,6 +376,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       addToCalendar: 'ወደ ካሌንደር ጨምር',
       openMap: 'የቦታውን ካርታ ክፈት',
       sharePhotosWishes: 'ፎቶ እና ምኞት ያጋሩ',
+      liveTodayBanner: 'ዛሬ አብረን በደስታ እያከበርን ነው · ፎቶዎችዎን ከታች ያጋሩ!',
     },
     schedule: {
       eyebrow: 'የበዓሉ ዝርዝር',
@@ -433,6 +458,15 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       changePhotoBtn: 'ቀይር',
       uploadStoppedNotice: 'መላኩ ሳይጠናቀቅ ቆሟል። ፎቶዎችዎን መቀየር ወይም እንደገና መላክ ይችላሉ።',
       confirmPhotosCountTail: 'ዋና ፎቶ(ዎች) ተያይዘዋል',
+      uploadingBatchLead: 'ፎቶ በመላክ ላይ',
+      uploadingBatchOf: 'ከ',
+      attendanceLabel: 'የመገኘት ሁኔታ',
+      attendanceOptional: 'አማራጭ',
+      attendanceYes: 'በአካል እገኛለሁ',
+      attendanceAfar: 'ከሩቅ በምርቃት እሳተፋለሁ',
+      dropzoneTitle: 'ፎቶዎችን ለመምረጥ ይንኩ ወይም እዚህ ይጎትቱ',
+      dropzoneHint: 'በስልክዎ የተቀመጡ ፎቶዎች በፍጥነት ይላካሉ። ከክላውድ (Google Photos) ከሆነ መጀመሪያ ወደ ስልክ ያውርዱ።',
+      dropzoneAddMore: 'ተጨማሪ ፎቶዎች ጨምር',
     },
     guestbook: {
       mySentEyebrow: 'በዚህ ስልክ የተቀመጠ',
@@ -455,6 +489,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       justNow: 'አሁን',
       seeMore: 'ተጨማሪ አሳይ…',
       seeLess: 'አሳንስ',
+      attendanceYesBadge: 'በአካል ይገኛሉ',
+      attendanceAfarBadge: 'ከሩቅ ያከብራሉ',
     },
     footer: {
       sub: 'ለሰርጋችን በፍቅር የተዘጋጀ · ዋና ፎቶዎች በጥንቃቄ ይቀመጣሉ',

@@ -21,6 +21,7 @@ import {
   ALLOWED_IMAGE_MIMES,
   isValidSubmissionObjectKey,
   isValidUuid,
+  sanitizeAttendance,
   sanitizeText,
   verifyPasscode,
 } from './validation.js';
@@ -42,6 +43,7 @@ interface CreateWishBody {
   honeypot?: string;
   guestName?: unknown;
   wishMessage?: unknown;
+  attendance?: unknown;
   source?: unknown;
   files?: Array<{
     objectKey?: unknown;
@@ -158,6 +160,7 @@ async function handlePresignRoute(
 function parseWishInput(body: CreateWishBody, maxFiles: number) {
   const guestName = sanitizeText(body.guestName, 80, false);
   const wishMessage = sanitizeText(body.wishMessage, 2000, true);
+  const attendance = sanitizeAttendance(body.attendance);
   const source = sanitizeText(body.source, 32, false) || 'web';
   const rawFiles = Array.isArray(body.files) ? body.files : [];
 
@@ -172,7 +175,7 @@ function parseWishInput(body: CreateWishBody, maxFiles: number) {
   }
 
   const submissionId = isValidUuid(body.submissionId) ? body.submissionId : crypto.randomUUID();
-  return { guestName, wishMessage, source, rawFiles, submissionId };
+  return { guestName, wishMessage, attendance, source, rawFiles, submissionId };
 }
 
 async function handleCreateWishRoute(
@@ -199,6 +202,7 @@ async function handleCreateWishRoute(
       submissionId: parsed.submissionId,
       guestName: parsed.guestName,
       wishMessage: parsed.wishMessage,
+      attendance: parsed.attendance,
       source: parsed.source,
       createdAt: new Date().toISOString(),
       files: verifiedFiles,
@@ -209,6 +213,7 @@ async function handleCreateWishRoute(
         submissionId: parsed.submissionId,
         guestName: parsed.guestName,
         wishMessage: parsed.wishMessage,
+        attendance: parsed.attendance,
         source: parsed.source,
         files: verifiedFiles,
       })

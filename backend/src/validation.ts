@@ -59,6 +59,22 @@ export function sanitizeText(raw: unknown, maxLength: number, allowNewlines: boo
   return chars.join('').trim();
 }
 
+export type GuestAttendance = 'attending' | 'afar' | '';
+
+/**
+ * Normalizes optional guest attendance RSVP values against a strict allowlist.
+ */
+export function sanitizeAttendance(raw: unknown): GuestAttendance {
+  if (typeof raw !== 'string') {
+    return '';
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'attending' || normalized === 'afar') {
+    return normalized;
+  }
+  return '';
+}
+
 /**
  * Escapes HTML special characters for Telegram HTML parse_mode without regex.
  */

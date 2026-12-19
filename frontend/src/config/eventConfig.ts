@@ -28,6 +28,9 @@ export interface GalleryItem {
   title: string;
   caption: string;
   dateLabel: string;
+  titleAm?: string;
+  captionAm?: string;
+  dateLabelAm?: string;
   thumbPath: string;
   fullPath: string;
   width: number;

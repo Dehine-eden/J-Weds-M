@@ -1,13 +1,14 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 import type { AppConfig } from './config.js';
 import { downloadR2ObjectBuffer, type VerifiedR2File } from './r2Service.js';
-import { escapeTelegramHtml } from './validation.js';
+import { escapeTelegramHtml, type GuestAttendance } from './validation.js';
 
 // #region Telegram Types & Constants
 export interface TelegramSubmissionPayload {
   submissionId: string;
   guestName: string;
   wishMessage: string;
+  attendance?: GuestAttendance;
   source: string;
   files: VerifiedR2File[];
 }
@@ -79,10 +80,21 @@ async function postTelegramWithRetry(url: string, init: RequestInit): Promise<vo
 // #endregion
 
 // #region Message & Original-Document Dispatch
+function formatAttendanceLabel(attendance?: GuestAttendance): string {
+  if (attendance === 'attending') {
+    return 'Attending in Person';
+  }
+  if (attendance === 'afar') {
+    return 'Celebrating from Afar';
+  }
+  return '';
+}
+
 function formatWishHtml(payload: TelegramSubmissionPayload): string {
   const safeName = escapeTelegramHtml(payload.guestName);
   const safeWish = escapeTelegramHtml(payload.wishMessage);
   const safeSource = escapeTelegramHtml(payload.source || 'web');
+  const rsvpLabel = formatAttendanceLabel(payload.attendance);
   const photoLine =
     payload.files.length > 0
       ? `\n\n<i>Attached original photos: ${payload.files.length}</i>`
@@ -92,13 +104,16 @@ function formatWishHtml(payload: TelegramSubmissionPayload): string {
     ? `<b>Wished:</b> ${safeWish}`
     : '<i>(Only Memory picture/s shared)</i>';
 
-  return [
+  const headerLines = [
     `<b>New Wedding Wish</b>`,
     `<b>From:</b> ${safeName}`,
-    `<b>Source:</b> ${safeSource}`,
+    ...(rsvpLabel ? [`<b>RSVP:</b> ${rsvpLabel}`] : []),
+    `<b>Source via:</b> ${safeSource}`,
     ``,
     wishLine,
-  ]
+  ];
+
+  return headerLines
     .join('\n')
     .slice(0, 3900)
     .concat(photoLine);

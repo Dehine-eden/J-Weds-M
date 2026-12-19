@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 // #region Scroll Reveal Observer Hook
 function revealImmediately(elements: HTMLElement[]): void {
@@ -53,5 +53,58 @@ export function useScrollReveal(active: boolean): void {
       observer.disconnect();
     };
   }, [active]);
+}
+
+function pickTopVisibleSection(entries: IntersectionObserverEntry[]): string | null {
+  let bestId: string | null = null;
+  let bestRatio = 0;
+
+  for (const entry of entries) {
+    if (entry.isIntersecting && entry.intersectionRatio >= bestRatio) {
+      bestRatio = entry.intersectionRatio;
+      bestId = entry.target.id;
+    }
+  }
+  return bestId;
+}
+
+/**
+ * Tracks the currently centered section ID for sticky navigation scroll-spy highlighting.
+ */
+export function useActiveNavSection(active: boolean, sectionIds: string[]): string {
+  const [activeId, setActiveId] = useState(sectionIds[0] ?? 'invitation');
+  const idsKey = sectionIds.join(',');
+
+  useEffect(() => {
+    if (!active || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const elements = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const nextId = pickTopVisibleSection(entries);
+        if (nextId) {
+          setActiveId(nextId);
+        }
+      },
+      { threshold: [0.2, 0.5], rootMargin: '-18% 0px -45% 0px' }
+    );
+
+    for (const el of elements) {
+      observer.observe(el);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [active, idsKey]);
+
+  return activeId;
 }
 // #endregion

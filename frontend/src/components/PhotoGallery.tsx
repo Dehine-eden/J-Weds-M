@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
-import type { TranslationBundle } from '../i18n/translations';
+import type { Language, TranslationBundle } from '../i18n/translations';
 import { downloadPhotoAsJpg } from '../utils/photoDownload';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
@@ -11,7 +11,20 @@ type SlideDirection = 'next' | 'prev';
 
 interface PhotoGalleryProps {
   items: GalleryItem[];
+  lang: Language;
   copy: TranslationBundle['gallery'];
+}
+
+function localizeGalleryItem(item: GalleryItem, lang: Language): GalleryItem {
+  if (lang !== 'am') {
+    return item;
+  }
+  return {
+    ...item,
+    title: item.titleAm || item.title,
+    caption: item.captionAm || item.caption,
+    dateLabel: item.dateLabelAm || item.dateLabel,
+  };
 }
 
 function stepAlbumIndex(current: number, delta: number, total: number): number {
@@ -147,7 +160,7 @@ function AlbumFilmstrip({
 // #endregion
 
 // #region Main Single-Album Gallery Component
-export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
+export function PhotoGallery({ items, lang, copy }: PhotoGalleryProps) {
   const [chapter, setChapter] = useState<ChapterFilter>('all');
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<SlideDirection>('next');
@@ -155,12 +168,17 @@ export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
+  const localizedItems = useMemo(
+    () => items.map((item) => localizeGalleryItem(item, lang)),
+    [items, lang]
+  );
+
   const filteredItems = useMemo(() => {
     if (chapter === 'all') {
-      return items;
+      return localizedItems;
     }
-    return items.filter((item) => item.chapter === chapter);
-  }, [items, chapter]);
+    return localizedItems.filter((item) => item.chapter === chapter);
+  }, [localizedItems, chapter]);
 
   const safeIndex = Math.min(activeIndex, Math.max(0, filteredItems.length - 1));
   const currentItem = filteredItems[safeIndex] ?? null;

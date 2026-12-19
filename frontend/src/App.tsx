@@ -24,7 +24,7 @@ import {
   saveLocalSubmission,
   type LocalGuestSubmission,
 } from './utils/localSubmissions';
-import { useScrollReveal } from './utils/scrollReveal';
+import { useActiveNavSection, useScrollReveal } from './utils/scrollReveal';
 import {
   applyColorSchemeMeta,
   getColorSchemeStorageKey,
@@ -38,6 +38,40 @@ import {
 
 // #region App Shell Component
 const galleryManifest = manifestJson as GalleryManifest;
+
+function StickyHeaderNav({
+  monogram,
+  activeSection,
+  navCopy,
+}: {
+  monogram: string;
+  activeSection: string;
+  navCopy: TranslationBundle['nav'];
+}) {
+  const links = [
+    { id: 'invitation', label: navCopy.invitation, isCta: false },
+    { id: 'schedule', label: navCopy.schedule, isCta: false },
+    { id: 'gallery', label: navCopy.gallery, isCta: false },
+    { id: 'guestbook', label: navCopy.guestbook, isCta: false },
+    { id: 'wishes', label: navCopy.sendWishes, isCta: true },
+  ];
+
+  return (
+    <nav className="nav-links" aria-label={monogram}>
+      {links.map((item) => {
+        const isActive = activeSection === item.id;
+        const linkClass = [item.isCta ? 'nav-cta' : '', isActive ? 'is-active' : '']
+          .filter(Boolean)
+          .join(' ');
+        return (
+          <a key={item.id} href={`#${item.id}`} className={linkClass || undefined}>
+            {item.label}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function App() {
   const config = useMemo(() => getEventConfig(), []);
@@ -57,6 +91,13 @@ export function App() {
   const [guestbookRefreshTick, setGuestbookRefreshTick] = useState(0);
 
   useScrollReveal(!introOpen);
+  const activeSection = useActiveNavSection(!introOpen, [
+    'invitation',
+    'schedule',
+    'gallery',
+    'wishes',
+    'guestbook',
+  ]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -132,15 +173,11 @@ export function App() {
     <div className="page-shell page-reveal-enter">
       <header className="sticky-nav" aria-label="Quick navigation">
         <span className="nav-monogram">{config.monogram}</span>
-        <nav className="nav-links">
-          <a href="#invitation">{copy.nav.invitation}</a>
-          <a href="#schedule">{copy.nav.schedule}</a>
-          <a href="#gallery">{copy.nav.gallery}</a>
-          <a href="#guestbook">{copy.nav.guestbook}</a>
-          <a href="#wishes" className="nav-cta">
-            {copy.nav.sendWishes}
-          </a>
-        </nav>
+        <StickyHeaderNav
+          monogram={config.monogram}
+          activeSection={activeSection}
+          navCopy={copy.nav}
+        />
         <div className="header-controls">
           <ThemeToggle
             effectiveScheme={effectiveScheme}
@@ -160,7 +197,7 @@ export function App() {
           copy={copy.invitation}
         />
         <ScheduleSection config={config} lang={lang} copy={copy.schedule} />
-        <PhotoGallery items={galleryManifest.items} copy={copy.gallery} />
+        <PhotoGallery items={galleryManifest.items} lang={lang} copy={copy.gallery} />
         <WishUploadForm
           apiBaseUrl={config.apiBaseUrl}
           defaultPasscodeRequired={config.requirePasscode}

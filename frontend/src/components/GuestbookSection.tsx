@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { Language, TranslationBundle } from '../i18n/translations';
 import type { LocalGuestSubmission } from '../utils/localSubmissions';
-import { fetchPublicWishes, type PublicWishItem } from '../utils/uploadClient';
+import { fetchPublicWishes, type GuestAttendance, type PublicWishItem } from '../utils/uploadClient';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
@@ -41,6 +41,19 @@ function formatPhotoBadge(count: number, copy: TranslationBundle['guestbook']): 
     return '';
   }
   return count === 1 ? copy.onePhoto : `${count} ${copy.manyPhotosTail}`;
+}
+
+function formatRsvpBadge(
+  attendance: GuestAttendance | undefined,
+  copy: TranslationBundle['guestbook']
+): string {
+  if (attendance === 'attending') {
+    return copy.attendanceYesBadge;
+  }
+  if (attendance === 'afar') {
+    return copy.attendanceAfarBadge;
+  }
+  return '';
 }
 
 function resolveWishSwipe(startX: number | null, endX: number | undefined): number {
@@ -425,6 +438,7 @@ function GuestbookWishStage({
   }
 
   const photoBadge = formatPhotoBadge(wish.photoCount, copy);
+  const rsvpBadge = formatRsvpBadge(wish.attendance, copy);
   const animClass =
     direction === 'prev' ? 'album-frame-motion is-prev' : 'album-frame-motion is-next';
 
@@ -462,7 +476,12 @@ function GuestbookWishStage({
               {Math.max(1, totalCount)}
             </span>
           </div>
-          {photoBadge && <span className="guestbook-photo-badge">{photoBadge}</span>}
+          {(rsvpBadge || photoBadge) && (
+            <div className="wish-badges-group">
+              {rsvpBadge && <span className="guestbook-rsvp-badge">{rsvpBadge}</span>}
+              {photoBadge && <span className="guestbook-photo-badge">{photoBadge}</span>}
+            </div>
+          )}
         </footer>
       </article>
     </div>

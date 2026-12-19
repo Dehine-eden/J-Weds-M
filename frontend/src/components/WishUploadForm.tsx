@@ -1,4 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
 import {
@@ -12,6 +21,7 @@ import {
   requestPresignedUploads,
   submitWishRecord,
   uploadFileWithProxyFallback,
+  type GuestAttendance,
   type ServerCapabilities,
 } from '../utils/uploadClient';
 import { LightboxDialog } from './LightboxDialog';
@@ -80,6 +90,31 @@ function formatFileSizeMb(bytes: number): string {
 
 function formatErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
+}
+
+function computeTotalSizeMb(photos: SelectedPhotoItem[]): string {
+  const bytes = photos.reduce((acc, item) => acc + item.file.size, 0);
+  return formatFileSizeMb(bytes);
+}
+
+function formatBatchSubmitLabel(
+  photos: SelectedPhotoItem[],
+  isSubmitting: boolean,
+  copy: Pick<TranslationBundle['wishForm'], 'submitIdle' | 'submitBusy' | 'uploadingBatchLead' | 'uploadingBatchOf'>
+): string {
+  if (!isSubmitting) {
+    return copy.submitIdle;
+  }
+  if (photos.length === 0) {
+    return copy.submitBusy;
+  }
+  const uploadingIdx = photos.findIndex((item) => item.status === 'uploading');
+  const doneCount = photos.filter((item) => item.status === 'done').length;
+  const activeStep = uploadingIdx >= 0 ? uploadingIdx + 1 : Math.min(photos.length, doneCount + 1);
+  const avgPct = Math.round(
+    photos.reduce((acc, item) => acc + item.progress, 0) / photos.length
+  );
+  return `${copy.uploadingBatchLead} ${activeStep} ${copy.uploadingBatchOf} ${photos.length} (${avgPct}%)…`;
 }
 
 function revokeAndFilterPhoto(prev: SelectedPhotoItem[], id: string): SelectedPhotoItem[] {
@@ -202,6 +237,7 @@ async function buildSubmittedSnapshot(
   id: string,
   guestName: string,
   wishMessage: string,
+  attendance: GuestAttendance,
   photos: SelectedPhotoItem[]
 ): Promise<LocalGuestSubmission> {
   const previews = await Promise.all(
@@ -214,6 +250,7 @@ async function buildSubmittedSnapshot(
     id,
     guestName,
     wishMessage,
+    attendance,
     createdAt: new Date().toISOString(),
     photos: previews,
   };
@@ -299,6 +336,7 @@ async function runWishUploadTransaction(params: {
   honeypot: string;
   guestName: string;
   wishMessage: string;
+  attendance: GuestAttendance;
   source: string;
   photos: SelectedPhotoItem[];
   signal: AbortSignal;
@@ -326,6 +364,7 @@ async function runWishUploadTransaction(params: {
         honeypot: params.honeypot,
         guestName: params.guestName,
         wishMessage: params.wishMessage,
+        attendance: params.attendance,
         source: params.source,
         files: uploadedRefs,
       },
@@ -335,6 +374,7 @@ async function runWishUploadTransaction(params: {
       res.submissionId ?? submissionId ?? crypto.randomUUID(),
       params.guestName,
       params.wishMessage,
+      params.attendance,
       params.photos
     );
     params.onSuccess(res.uploadedCount ?? uploadedRefs.length, snapshot);
@@ -416,6 +456,137 @@ function PhotoPreviewGrid({
         </li>
       ))}
     </ul>
+  );
+}
+
+function AttendanceRsvpField({
+  attendance,
+  copy,
+  disabled,
+  onChange,
+}: {
+  attendance: GuestAttendance;
+  copy: TranslationBundle['wishForm'];
+  disabled: boolean;
+  onChange: (next: GuestAttendance) => void;
+}) {
+  function toggleChoice(choice: 'attending' | 'afar'): void {
+    onChange(attendance === choice ? '' : choice);
+  }
+
+  return (
+    <div className="form-field">
+      <span className="rsvp-field-label">
+        {copy.attendanceLabel} <span className="field-hint">({copy.attendanceOptional})</span>
+      </span>
+      <div className="rsvp-pills-row" role="group" aria-label={copy.attendanceLabel}>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={attendance === 'attending'}
+          className={attendance === 'attending' ? 'rsvp-pill is-selected' : 'rsvp-pill'}
+          onClick={() => toggleChoice('attending')}
+        >
+          {copy.attendanceYes}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={attendance === 'afar'}
+          className={attendance === 'afar' ? 'rsvp-pill is-selected' : 'rsvp-pill'}
+          onClick={() => toggleChoice('afar')}
+        >
+          {copy.attendanceAfar}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PhotoDropZone({
+  photoCount,
+  maxPhotos,
+  totalSizeMb,
+  disabled,
+  copy,
+  onFileChange,
+  onDropFiles,
+}: {
+  photoCount: number;
+  maxPhotos: number;
+  totalSizeMb: string;
+  disabled: boolean;
+  copy: TranslationBundle['wishForm'];
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onDropFiles: (files: FileList) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>): void {
+    event.preventDefault();
+    setDragging(false);
+    if (!disabled && event.dataTransfer.files.length > 0) {
+      onDropFiles(event.dataTransfer.files);
+    }
+  }
+
+  const dropClass = [
+    'photo-dropzone',
+    dragging ? 'is-dragging' : '',
+    disabled ? 'is-disabled' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <label
+      htmlFor="photo-picker"
+      className={dropClass}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!disabled) {
+          setDragging(true);
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
+      <input
+        id="photo-picker"
+        name="photos"
+        type="file"
+        accept="image/*"
+        multiple
+        aria-describedby="photo-hint"
+        disabled={disabled}
+        onChange={onFileChange}
+        className="visually-hidden"
+      />
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="dropzone-icon"
+        aria-hidden="true"
+      >
+        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+        <circle cx="12" cy="13" r="3" />
+      </svg>
+      <strong className="dropzone-title">
+        {photoCount > 0 ? copy.dropzoneAddMore : copy.dropzoneTitle}
+      </strong>
+      {photoCount > 0 && (
+        <span className="dropzone-count-pill">
+          {photoCount} / {maxPhotos} · {totalSizeMb}
+        </span>
+      )}
+      <span className="dropzone-hint">{copy.dropzoneHint}</span>
+    </label>
   );
 }
 
@@ -520,6 +691,7 @@ interface WishFormBodyProps {
   guestName: string;
   passcode: string;
   wishMessage: string;
+  attendance: GuestAttendance;
   honeypot: string;
   photos: SelectedPhotoItem[];
   isConfirming: boolean;
@@ -530,8 +702,10 @@ interface WishFormBodyProps {
   onGuestNameChange: (val: string) => void;
   onPasscodeChange: (val: string) => void;
   onWishMessageChange: (val: string) => void;
+  onAttendanceChange: (val: GuestAttendance) => void;
   onHoneypotChange: (val: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onDropFiles: (files: FileList) => void;
   onPreviewPhoto: (index: number) => void;
   onReplacePhoto: (id: string) => void;
   onRemovePhoto: (id: string) => void;
@@ -627,22 +801,27 @@ function WishFormBody(props: WishFormBodyProps) {
         />
       </div>
 
+      <AttendanceRsvpField
+        attendance={props.attendance}
+        copy={props.copy}
+        disabled={props.isSubmitting}
+        onChange={props.onAttendanceChange}
+      />
+
       <div className="form-field">
-        <label htmlFor="photo-picker">{props.copy.photoLabel}</label>
+        <span className="rsvp-field-label">{props.copy.photoLabel}</span>
         <span id="photo-hint" className="field-hint">
           {props.copy.photoHintMaxLead} {props.capabilities.maxFilesPerSubmission} (
           {props.capabilities.maxFileSizeMb} {props.copy.photoHintMaxTail}).
         </span>
-        <input
-          id="photo-picker"
-          name="photos"
-          type="file"
-          accept="image/*"
-          multiple
-          aria-describedby="photo-hint"
+        <PhotoDropZone
+          photoCount={props.photos.length}
+          maxPhotos={props.capabilities.maxFilesPerSubmission}
+          totalSizeMb={computeTotalSizeMb(props.photos)}
           disabled={props.isSubmitting || props.isReadingPhotos}
-          onChange={props.onFileChange}
-          className="file-picker-input"
+          copy={props.copy}
+          onFileChange={props.onFileChange}
+          onDropFiles={props.onDropFiles}
         />
       </div>
 
@@ -687,7 +866,7 @@ function WishFormBody(props: WishFormBodyProps) {
             className="btn-primary submit-wish-btn"
             disabled={props.isSubmitting || props.isReadingPhotos}
           >
-            {props.isSubmitting ? props.copy.submitBusy : props.copy.submitIdle}
+            {formatBatchSubmitLabel(props.photos, props.isSubmitting, props.copy)}
           </button>
 
           {props.isSubmitting && (
@@ -718,28 +897,36 @@ function WishFormBody(props: WishFormBodyProps) {
 
 // #region Main Wish & Photo Upload Form Component
 async function runBatchPhotoSelection(params: {
-  input: HTMLInputElement;
+  picked: File[];
+  input?: HTMLInputElement;
   existingCount: number;
   capabilities: ServerCapabilities;
   setReading: (val: boolean) => void;
   onError: (message: string) => void;
   onSuccess: (items: SelectedPhotoItem[]) => void;
 }): Promise<void> {
-  const picked = Array.from(params.input.files ?? []);
-  if (picked.length === 0) {
-    params.input.value = '';
+  if (params.picked.length === 0) {
+    if (params.input) {
+      params.input.value = '';
+    }
     return;
   }
   params.setReading(true);
   try {
-    const result = await parsePickedPhotoBatch(picked, params.existingCount, params.capabilities);
+    const result = await parsePickedPhotoBatch(
+      params.picked,
+      params.existingCount,
+      params.capabilities
+    );
     if (result.error) {
       params.onError(result.error);
       return;
     }
     params.onSuccess(result.items);
   } finally {
-    params.input.value = '';
+    if (params.input) {
+      params.input.value = '';
+    }
     params.setReading(false);
   }
 }
@@ -810,8 +997,26 @@ function useWishPhotoSelection(
   }, []);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
+    const inputEl = event.currentTarget;
+    const picked = Array.from(inputEl.files ?? []);
     void runBatchPhotoSelection({
-      input: event.currentTarget,
+      picked,
+      input: inputEl,
+      existingCount: photos.length,
+      capabilities,
+      setReading: setIsReadingPhotos,
+      onError,
+      onSuccess: (items) => {
+        onClearFeedback();
+        setPhotos((prev) => [...prev, ...items]);
+      },
+    });
+  }
+
+  function handleDropFiles(files: FileList): void {
+    const picked = Array.from(files);
+    void runBatchPhotoSelection({
+      picked,
       existingCount: photos.length,
       capabilities,
       setReading: setIsReadingPhotos,
@@ -865,6 +1070,7 @@ function useWishPhotoSelection(
     setPreviewIdx,
     previewItems,
     handleFileChange,
+    handleDropFiles,
     triggerPhotoReplace,
     handleReplaceFileSelected,
     removePhoto,
@@ -894,6 +1100,7 @@ export function WishUploadForm({
   const [passcode, setPasscode] = useState(initialPasscode);
   const [forceShowPasscode, setForceShowPasscode] = useState(false);
   const [wishMessage, setWishMessage] = useState('');
+  const [attendance, setAttendance] = useState<GuestAttendance>('');
   const [honeypot, setHoneypot] = useState('');
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -932,6 +1139,7 @@ export function WishUploadForm({
   function resetFormForMore(): void {
     photoState.clearPhotos();
     setWishMessage('');
+    setAttendance('');
     setIsConfirming(false);
     setStatusBanner('');
     setSuccessInfo(null);
@@ -970,6 +1178,7 @@ export function WishUploadForm({
       honeypot,
       guestName: guestName.trim(),
       wishMessage: wishMessage.trim(),
+      attendance,
       source,
       photos: photoState.photos,
       signal: controller.signal,
@@ -1035,6 +1244,7 @@ export function WishUploadForm({
           guestName={guestName}
           passcode={passcode}
           wishMessage={wishMessage}
+          attendance={attendance}
           honeypot={honeypot}
           photos={photoState.photos}
           isConfirming={isConfirming}
@@ -1054,8 +1264,13 @@ export function WishUploadForm({
             setIsConfirming(false);
             setWishMessage(val);
           }}
+          onAttendanceChange={(val) => {
+            setIsConfirming(false);
+            setAttendance(val);
+          }}
           onHoneypotChange={setHoneypot}
           onFileChange={photoState.handleFileChange}
+          onDropFiles={photoState.handleDropFiles}
           onPreviewPhoto={(idx) => photoState.setPreviewIdx(idx)}
           onReplacePhoto={photoState.triggerPhotoReplace}
           onRemovePhoto={(id) => {
