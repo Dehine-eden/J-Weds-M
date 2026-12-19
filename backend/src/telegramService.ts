@@ -90,7 +90,7 @@ function formatWishHtml(payload: TelegramSubmissionPayload): string {
 
   const wishLine = safeWish
     ? `<b>Wished:</b> ${safeWish}`
-    : '<i>(Memory shared without text)</i>';
+    : '<i>(Only Memory picture/s shared)</i>';
 
   return [
     `<b>New Wedding Wish</b>`,
