@@ -125,6 +125,8 @@ export interface TranslationBundle {
     onePhoto: string;
     manyPhotosTail: string;
     justNow: string;
+    seeMore: string;
+    seeLess: string;
   };
   footer: {
     sub: string;
@@ -301,6 +303,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       onePhoto: '1 original photo shared',
       manyPhotosTail: 'original photos shared',
       justNow: 'Just now',
+      seeMore: 'See more…',
+      seeLess: 'Show less',
     },
     footer: {
       sub: 'Crafted for our celebration · Original photos archived safely',
@@ -449,6 +453,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       onePhoto: '1 ዋና ፎቶ ተጋርቷል',
       manyPhotosTail: 'ዋና ፎቶዎች ተጋርተዋል',
       justNow: 'አሁን',
+      seeMore: 'ተጨማሪ አሳይ…',
+      seeLess: 'አሳንስ',
     },
     footer: {
       sub: 'ለሰርጋችን በፍቅር የተዘጋጀ · ዋና ፎቶዎች በጥንቃቄ ይቀመጣሉ',

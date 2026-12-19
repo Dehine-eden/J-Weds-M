@@ -69,6 +69,64 @@ function buildGuestbookSubtitle(
     ? `${totalCount} ${copy.guestbookSubtitleCountTail}`
     : copy.guestbookSubtitleEmpty;
 }
+
+/**
+ * Displays wish copy clamped to 6 visual rows with a localized See more / Show less toggle
+ * whenever rendered text overflows 6 lines on the current viewport.
+ */
+function ExpandableWishText({
+  text,
+  seeMoreLabel,
+  seeLessLabel,
+}: {
+  text: string;
+  seeMoreLabel: string;
+  seeLessLabel: string;
+}) {
+  const paragraphRef = useRef<HTMLParagraphElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
+
+  useEffect(() => {
+    const el = paragraphRef.current;
+    if (!el || expanded) {
+      return;
+    }
+
+    const measureOverflow = () => {
+      setHasOverflow(el.scrollHeight > el.clientHeight + 2);
+    };
+
+    measureOverflow();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+
+  return (
+    <div className="wish-quote-block">
+      <p
+        ref={paragraphRef}
+        className={expanded ? 'wish-showcase-quote' : 'wish-showcase-quote is-clamped'}
+      >
+        {text}
+      </p>
+      {(hasOverflow || expanded) && (
+        <button
+          type="button"
+          className="wish-expand-btn"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          {expanded ? seeLessLabel : seeMoreLabel}
+        </button>
+      )}
+    </div>
+  );
+}
 function buildSentPreviewItems(
   submission: LocalGuestSubmission,
   dateLabel: string
@@ -282,7 +340,14 @@ function MySentHistory({
             </span>
           </header>
 
-          {current.wishMessage && <p className="wish-showcase-quote">{current.wishMessage}</p>}
+          {current.wishMessage && (
+            <ExpandableWishText
+              key={`my-wish-${current.id}`}
+              text={current.wishMessage}
+              seeMoreLabel={copy.seeMore}
+              seeLessLabel={copy.seeLess}
+            />
+          )}
 
           <MySentPhotoAlbum
             key={current.id}
@@ -382,7 +447,12 @@ function GuestbookWishStage({
         <span className="wish-quote-mark" aria-hidden="true">
           &ldquo;
         </span>
-        <p className="wish-showcase-quote">{wish.wishMessage || copy.photoFallback}</p>
+        <ExpandableWishText
+          key={`public-wish-${wish.submissionId}`}
+          text={wish.wishMessage || copy.photoFallback}
+          seeMoreLabel={copy.seeMore}
+          seeLessLabel={copy.seeLess}
+        />
 
         <footer className="wish-showcase-footer">
           <div className="wish-showcase-author">
