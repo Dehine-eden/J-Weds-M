@@ -115,6 +115,7 @@ export function EnvelopeIntro({
   onToggleTheme,
   onOpened,
 }: EnvelopeIntroProps) {
+  const [unfolded, setUnfolded] = useState(false);
   const [opening, setOpening] = useState(false);
 
   useEffect(() => {
@@ -129,6 +130,14 @@ export function EnvelopeIntro({
     return () => window.clearTimeout(timer);
   }, [opening, onOpened]);
 
+  const stageClass = [
+    'envelope-stage',
+    unfolded ? 'is-unfolded' : 'is-folded',
+    opening ? 'is-exiting' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <section
       className={opening ? 'intro-overlay is-opening' : 'intro-overlay'}
@@ -136,24 +145,25 @@ export function EnvelopeIntro({
     >
       <FloatingPetals />
 
-      <div className="envelope-stage">
-        <div className="envelope-flap" aria-hidden="true" />
+      <div className="intro-top-controls">
+        <div className="header-controls">
+          <ThemeToggle
+            effectiveScheme={effectiveScheme}
+            copy={themeCopy}
+            onToggle={onToggleTheme}
+          />
+          <LanguageToggle lang={lang} onChange={onChangeLang} />
+        </div>
+      </div>
 
-        <div className="envelope-card">
+      <div className={stageClass}>
+        <div className="envelope-pocket-back" aria-hidden="true" />
+
+        {/* Wedding letter/card pulled out slightly tilted horizontally once unfolded */}
+        <div className="envelope-card envelope-letter-card" aria-hidden={!unfolded}>
           <TibebBand variant="card" />
 
           <div className="envelope-inner-frame">
-            <div className="intro-lang-bar">
-              <div className="header-controls">
-                <ThemeToggle
-                  effectiveScheme={effectiveScheme}
-                  copy={themeCopy}
-                  onToggle={onToggleTheme}
-                />
-                <LanguageToggle lang={lang} onChange={onChangeLang} />
-              </div>
-            </div>
-
             <div className="intro-stagger-1">
               <EthiopianCrest />
             </div>
@@ -189,6 +199,34 @@ export function EnvelopeIntro({
 
           <TibebBand variant="card" />
         </div>
+
+        {/* Folded outer post pocket */}
+        <div className="envelope-pocket-front">
+          <div className="envelope-pocket-seams" aria-hidden="true" />
+          <div className="folded-post-face">
+            <span className="folded-post-crest" aria-hidden="true">
+              <EthiopianCrest />
+            </span>
+            <p className="folded-post-label">{copy.postLabel}</p>
+            {!unfolded && <p className="folded-post-hint">{copy.tapFlapHint}</p>}
+          </div>
+          <TibebBand variant="card" />
+        </div>
+
+        {/* Clickable upper triangular fold that opens the post */}
+        <button
+          type="button"
+          className="envelope-flap-trigger"
+          aria-label={copy.flapAriaLabel}
+          aria-expanded={unfolded}
+          disabled={unfolded}
+          onClick={() => setUnfolded(true)}
+        >
+          <span className="envelope-flap-triangle" aria-hidden="true" />
+          <span className="envelope-wax-seal" aria-hidden="true">
+            {monogram}
+          </span>
+        </button>
       </div>
     </section>
   );

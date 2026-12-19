@@ -24,6 +24,9 @@ export interface TranslationBundle {
     lightLabel: string;
   };
   intro: {
+    postLabel: string;
+    tapFlapHint: string;
+    flapAriaLabel: string;
     amharicQr: string;
     amharicDefault: string;
     welcomeQr: string;
@@ -170,6 +173,9 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       lightLabel: 'Light',
     },
     intro: {
+      postLabel: 'Miki weds Jerry',
+      tapFlapHint: 'Tap the upper fold to open',
+      flapAriaLabel: 'Open wedding invitation envelope for Miki weds Jerry',
       amharicQr: 'የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል',
       amharicDefault: 'በዚህ ልዩ ቀን ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን',
       welcomeQr: 'We are so glad you are here to share in our joy',
@@ -315,6 +321,9 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       lightLabel: 'ብርሃን',
     },
     intro: {
+      postLabel: 'Miki weds Jerry',
+      tapFlapHint: 'ፖስታውን ለመክፈት የላይኛውን ጫፍ ይንኩ',
+      flapAriaLabel: 'የMiki weds Jerry የሰርግ ፖስታ ክፈት',
       amharicQr: 'የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል',
       amharicDefault: 'በዚህ ልዩ ቀን ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን',
       welcomeQr: 'ወደ ሰርጋችን በሰላም መጡ',

@@ -132,8 +132,10 @@ body {
   position: relative;
   overflow: hidden;
   min-height: 100dvh;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   padding: clamp(1rem, 3vw, 2rem);
   background:
     radial-gradient(circle at 22% 18%, rgb(224 190 123 / 0.28), transparent 52%),
@@ -298,10 +300,28 @@ body {
   }
 }
 
+.intro-top-controls {
+  position: relative;
+  z-index: 6;
+  width: min(100%, 560px);
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
 .envelope-stage {
   position: relative;
-  width: min(100%, 476px);
-  perspective: 1100px;
+  width: min(100%, 560px);
+  min-height: clamp(255px, 44vw, 315px);
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+}
+
+.envelope-stage.is-unfolded {
+  min-height: auto;
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
 }
 
 .envelope-stage::before {
@@ -320,30 +340,159 @@ body {
   filter: blur(22px);
 }
 
-.envelope-flap {
+.envelope-pocket-back {
   position: absolute;
-  inset-inline: 24px;
-  top: 0;
-  height: 70px;
-  z-index: 3;
-  pointer-events: none;
-  border-radius: 26px 26px 0 0;
-  clip-path: polygon(0 0, 100% 0, 50% 90%);
-  background: linear-gradient(
-    180deg,
-    var(--envelope-flap-top) 0%,
-    rgb(219 180 104 / 0.12) 65%,
-    transparent 100%
-  );
-  opacity: 0.72;
-  transform-origin: top center;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  inset: 0;
+  z-index: 1;
+  border-radius: 26px;
+  background: linear-gradient(180deg, var(--envelope-flap-bottom) 0%, var(--bg-cream) 100%);
+  box-shadow: 0 28px 64px rgb(12 8 5 / 0.44);
+  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.intro-overlay.is-opening .envelope-flap {
+.envelope-stage.is-unfolded .envelope-pocket-back {
+  transform: translateY(44px) scale(0.96);
+  opacity: 0.28;
+}
+
+.envelope-pocket-front {
+  position: relative;
+  grid-area: 1 / 1;
+  z-index: 3;
+  width: 100%;
+  min-height: clamp(255px, 44vw, 315px);
+  border-radius: 26px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(circle at 50% 25%, var(--envelope-card-glow), transparent 70%),
+    linear-gradient(180deg, var(--envelope-card-top) 0%, var(--bg-cream) 100%);
+  color: var(--ink-primary);
+  box-shadow:
+    0 24px 56px rgb(12 8 5 / 0.4),
+    0 0 0 1px rgb(219 180 104 / 0.16);
+  transition:
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.55s ease;
+}
+
+.envelope-stage.is-unfolded .envelope-pocket-front {
+  position: absolute;
+  inset: auto 0 -10px;
+  min-height: 170px;
+  opacity: 0.22;
+  pointer-events: none;
+  transform: translateY(58px) scale(0.95);
+  z-index: 1;
+}
+
+.envelope-pocket-seams {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(28deg, transparent 49.4%, rgb(219 180 104 / 0.16) 50%, transparent 50.6%),
+    linear-gradient(152deg, transparent 49.4%, rgb(219 180 104 / 0.16) 50%, transparent 50.6%);
+  opacity: 0.65;
+}
+
+.folded-post-face {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(4.8rem, 11vw, 5.8rem) 1.5rem 1.35rem;
+  text-align: center;
+}
+
+.folded-post-crest {
+  opacity: 0.7;
+  transform: scale(0.76);
+  margin-bottom: 0.15rem;
+}
+
+.folded-post-label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 1.3rem + 2.4vw, 2.7rem);
+  font-weight: 600;
+  color: var(--olive-deep);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.folded-post-hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  letter-spacing: 0.05em;
+}
+
+.envelope-flap-trigger {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: clamp(135px, 24vw, 172px);
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform-origin: top center;
+  transition:
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.45s ease;
+}
+
+.envelope-flap-triangle {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px 26px 0 0;
+  clip-path: polygon(0 0, 100% 0, 50% 94%);
+  background:
+    radial-gradient(circle at 50% 20%, rgb(219 180 104 / 0.18), transparent 68%),
+    linear-gradient(180deg, var(--envelope-flap-top) 0%, var(--envelope-flap-bottom) 92%);
+  box-shadow: inset 0 -2px 12px rgb(219 180 104 / 0.16);
+}
+
+.envelope-wax-seal {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  min-width: 58px;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 30%, #e4c37b, var(--gold-champagne));
+  color: #241913;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 18px rgb(12 8 5 / 0.35);
+  transition: transform 0.25s ease;
+}
+
+.envelope-flap-trigger:hover .envelope-wax-seal,
+.envelope-flap-trigger:focus-visible .envelope-wax-seal {
+  transform: translateX(-50%) scale(1.07);
+}
+
+.envelope-stage.is-unfolded .envelope-flap-trigger {
   opacity: 0;
+  pointer-events: none;
+  z-index: 1;
   @media (prefers-reduced-motion: no-preference) {
-    transform: rotateX(155deg);
+    transform: rotateX(172deg);
   }
 }
 
@@ -363,6 +512,37 @@ body {
     0 0 0 1px rgb(219 180 104 / 0.14),
     0 0 36px rgb(219 180 104 / 0.12);
   text-align: center;
+}
+
+.envelope-letter-card {
+  grid-area: 1 / 1;
+  width: min(100%, 490px);
+  margin-inline: auto;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transform: translateY(36px) scale(0.92);
+  transition:
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.55s ease;
+}
+
+.envelope-stage.is-unfolded .envelope-letter-card {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 4;
+  transform: translateY(-6px) rotate(-2.2deg) scale(1);
+}
+
+.envelope-stage.is-exiting .envelope-letter-card {
+  opacity: 0;
+  transform: translateY(-34px) rotate(-0.8deg) scale(1.03);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope-stage.is-unfolded .envelope-letter-card {
+    transform: translateY(0) scale(1);
+  }
 }
 
 .envelope-card::before {
