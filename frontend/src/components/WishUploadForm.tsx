@@ -233,12 +233,25 @@ function validateWishBeforeSubmit(
   return null;
 }
 
-function parsePickedPhotoBatch(
-  fileList: FileList | null,
+async function materializePickedFile(rawFile: File): Promise<File> {
+  try {
+    const buffer = await rawFile.arrayBuffer();
+    return new File([buffer], rawFile.name, {
+      type: resolveImageMime(rawFile),
+      lastModified: rawFile.lastModified,
+    });
+  } catch {
+    throw new Error(
+      `Could not read "${rawFile.name}" from your device storage. Save a local copy or re-select it.`
+    );
+  }
+}
+
+async function parsePickedPhotoBatch(
+  picked: File[],
   existingCount: number,
   capabilities: ServerCapabilities
-): { items: SelectedPhotoItem[]; error: string | null } {
-  const picked = Array.from(fileList ?? []);
+): Promise<{ items: SelectedPhotoItem[]; error: string | null }> {
   if (picked.length === 0) {
     return { items: [], error: null };
   }
@@ -246,22 +259,33 @@ function parsePickedPhotoBatch(
   if (validationError) {
     return { items: [], error: validationError };
   }
-  const items: SelectedPhotoItem[] = picked.map((file) => ({
-    id: crypto.randomUUID(),
-    file,
-    previewUrl: URL.createObjectURL(file),
-    progress: 0,
-    status: 'queued',
-  }));
-  return { items, error: null };
+
+  try {
+    const items: SelectedPhotoItem[] = [];
+    for (const rawFile of picked) {
+      const bufferedFile = await materializePickedFile(rawFile);
+      items.push({
+        id: crypto.randomUUID(),
+        file: bufferedFile,
+        previewUrl: URL.createObjectURL(bufferedFile),
+        progress: 0,
+        status: 'queued',
+      });
+    }
+    return { items, error: null };
+  } catch (err) {
+    return {
+      items: [],
+      error: formatErrorMessage(err, 'Could not read selected photo from your device.'),
+    };
+  }
 }
 
-function parseReplacementPhoto(
-  fileList: FileList | null,
+async function parseReplacementPhoto(
+  replacement: File | null,
   targetId: string | null,
   capabilities: ServerCapabilities
-): { file: File | null; error: string | null } {
-  const replacement = fileList?.[0] ?? null;
+): Promise<{ file: File | null; error: string | null }> {
   if (!replacement || !targetId) {
     return { file: null, error: null };
   }
@@ -269,7 +293,14 @@ function parseReplacementPhoto(
   if (validationError) {
     return { file: null, error: validationError };
   }
-  return { file: replacement, error: null };
+  try {
+    return { file: await materializePickedFile(replacement), error: null };
+  } catch (err) {
+    return {
+      file: null,
+      error: formatErrorMessage(err, 'Could not read replacement photo from your device.'),
+    };
+  }
 }
 
 async function runWishUploadTransaction(params: {
@@ -502,6 +533,7 @@ interface WishFormBodyProps {
   honeypot: string;
   photos: SelectedPhotoItem[];
   isConfirming: boolean;
+  isReadingPhotos: boolean;
   isSubmitting: boolean;
   statusBanner: string;
   errorBanner: string;
@@ -618,7 +650,7 @@ function WishFormBody(props: WishFormBodyProps) {
           accept="image/*"
           multiple
           aria-describedby="photo-hint"
-          disabled={props.isSubmitting}
+          disabled={props.isSubmitting || props.isReadingPhotos}
           onChange={props.onFileChange}
           className="file-picker-input"
         />
@@ -660,7 +692,11 @@ function WishFormBody(props: WishFormBodyProps) {
 
       {!props.isConfirming && (
         <div className="wish-form-submit-row">
-          <button type="submit" className="btn-primary submit-wish-btn" disabled={props.isSubmitting}>
+          <button
+            type="submit"
+            className="btn-primary submit-wish-btn"
+            disabled={props.isSubmitting || props.isReadingPhotos}
+          >
             {props.isSubmitting ? props.copy.submitBusy : props.copy.submitIdle}
           </button>
 
@@ -691,6 +727,62 @@ function WishFormBody(props: WishFormBodyProps) {
 // #endregion
 
 // #region Main Wish & Photo Upload Form Component
+async function runBatchPhotoSelection(params: {
+  input: HTMLInputElement;
+  existingCount: number;
+  capabilities: ServerCapabilities;
+  setReading: (val: boolean) => void;
+  onError: (message: string) => void;
+  onSuccess: (items: SelectedPhotoItem[]) => void;
+}): Promise<void> {
+  const picked = Array.from(params.input.files ?? []);
+  if (picked.length === 0) {
+    params.input.value = '';
+    return;
+  }
+  params.setReading(true);
+  try {
+    const result = await parsePickedPhotoBatch(picked, params.existingCount, params.capabilities);
+    if (result.error) {
+      params.onError(result.error);
+      return;
+    }
+    params.onSuccess(result.items);
+  } finally {
+    params.input.value = '';
+    params.setReading(false);
+  }
+}
+
+async function runSinglePhotoReplacement(params: {
+  input: HTMLInputElement;
+  targetId: string | null;
+  capabilities: ServerCapabilities;
+  setReading: (val: boolean) => void;
+  onError: (message: string) => void;
+  onSuccess: (targetId: string, file: File) => void;
+}): Promise<void> {
+  const replacement = params.input.files?.[0] ?? null;
+  if (!replacement || !params.targetId) {
+    params.input.value = '';
+    return;
+  }
+  params.setReading(true);
+  try {
+    const result = await parseReplacementPhoto(replacement, params.targetId, params.capabilities);
+    if (result.error) {
+      params.onError(result.error);
+      return;
+    }
+    if (result.file) {
+      params.onSuccess(params.targetId, result.file);
+    }
+  } finally {
+    params.input.value = '';
+    params.setReading(false);
+  }
+}
+
 function useWishPhotoSelection(
   capabilities: ServerCapabilities,
   photoCountLabel: string,
@@ -702,6 +794,7 @@ function useWishPhotoSelection(
   const [photos, setPhotos] = useState<SelectedPhotoItem[]>([]);
   const photosRef = useRef<SelectedPhotoItem[]>([]);
   photosRef.current = photos;
+  const [isReadingPhotos, setIsReadingPhotos] = useState(false);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
 
   const previewItems = useMemo<GalleryItem[]>(
@@ -727,17 +820,17 @@ function useWishPhotoSelection(
   }, []);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
-    const result = parsePickedPhotoBatch(event.target.files, photos.length, capabilities);
-    event.target.value = '';
-    if (result.error) {
-      onError(result.error);
-      return;
-    }
-    if (result.items.length === 0) {
-      return;
-    }
-    onClearFeedback();
-    setPhotos((prev) => [...prev, ...result.items]);
+    void runBatchPhotoSelection({
+      input: event.currentTarget,
+      existingCount: photos.length,
+      capabilities,
+      setReading: setIsReadingPhotos,
+      onError,
+      onSuccess: (items) => {
+        onClearFeedback();
+        setPhotos((prev) => [...prev, ...items]);
+      },
+    });
   }
 
   function triggerPhotoReplace(targetId: string): void {
@@ -748,18 +841,17 @@ function useWishPhotoSelection(
   function handleReplaceFileSelected(event: ChangeEvent<HTMLInputElement>): void {
     const targetId = replaceTargetIdRef.current;
     replaceTargetIdRef.current = null;
-    const result = parseReplacementPhoto(event.target.files, targetId, capabilities);
-    event.target.value = '';
-    if (result.error) {
-      onError(result.error);
-      return;
-    }
-    if (!result.file || !targetId) {
-      return;
-    }
-    const nextFile = result.file;
-    onClearFeedback();
-    setPhotos((prev) => replacePhotoInList(prev, targetId, nextFile));
+    void runSinglePhotoReplacement({
+      input: event.currentTarget,
+      targetId,
+      capabilities,
+      setReading: setIsReadingPhotos,
+      onError,
+      onSuccess: (id, nextFile) => {
+        onClearFeedback();
+        setPhotos((prev) => replacePhotoInList(prev, id, nextFile));
+      },
+    });
   }
 
   function removePhoto(id: string): void {
@@ -778,6 +870,7 @@ function useWishPhotoSelection(
     replaceInputRef,
     photos,
     setPhotos,
+    isReadingPhotos,
     previewIdx,
     setPreviewIdx,
     previewItems,
@@ -955,6 +1048,7 @@ export function WishUploadForm({
           honeypot={honeypot}
           photos={photoState.photos}
           isConfirming={isConfirming}
+          isReadingPhotos={photoState.isReadingPhotos}
           isSubmitting={isSubmitting}
           statusBanner={statusBanner}
           errorBanner={errorBanner}

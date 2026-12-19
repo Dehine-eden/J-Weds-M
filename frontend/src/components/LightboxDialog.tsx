@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
 import { closeTopLayerDialog, isBackdropClickOutsideDialog } from '../utils/dialogHelpers';
-import { buildPhotoDownloadName } from '../utils/photoDownload';
+import { downloadPhotoAsJpg } from '../utils/photoDownload';
 
 // #region Lightbox Props & Helpers
 interface LightboxDialogProps {
@@ -65,7 +65,19 @@ function LightboxContent({
   onClose: () => void;
   onStep: (delta: number) => void;
 }) {
-  const downloadFile = buildPhotoDownloadName(item.title, item.id, item.fullPath);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  async function handleDownload(): Promise<void> {
+    if (isDownloading) {
+      return;
+    }
+    setIsDownloading(true);
+    try {
+      await downloadPhotoAsJpg(item.fullPath, item.title, item.id);
+    } finally {
+      setIsDownloading(false);
+    }
+  }
 
   return (
     <div className="lightbox-shell">
@@ -74,14 +86,15 @@ function LightboxContent({
           {index + 1} / {total} · {item.dateLabel}
         </span>
         <div className="lightbox-topbar-actions">
-          <a
-            href={item.fullPath}
-            download={downloadFile}
+          <button
+            type="button"
+            disabled={isDownloading}
             className="lightbox-download-btn"
+            onClick={() => void handleDownload()}
             aria-label={`${copy.downloadPhoto ?? 'Download'} ${item.title}`}
           >
             {copy.downloadPhoto ?? 'Download'}
-          </a>
+          </button>
           <button
             type="button"
             className="lightbox-close-btn"

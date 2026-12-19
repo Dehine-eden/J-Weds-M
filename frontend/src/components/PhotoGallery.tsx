@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
-import { buildPhotoDownloadName } from '../utils/photoDownload';
+import { downloadPhotoAsJpg } from '../utils/photoDownload';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
@@ -152,6 +152,7 @@ export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<SlideDirection>('next');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const filteredItems = useMemo(() => {
@@ -191,6 +192,18 @@ export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
   function jumpToIndex(nextIndex: number): void {
     setDirection(nextIndex < safeIndex ? 'prev' : 'next');
     setActiveIndex(nextIndex);
+  }
+
+  async function handleDownloadCurrent(): Promise<void> {
+    if (!currentItem || isDownloading) {
+      return;
+    }
+    setIsDownloading(true);
+    try {
+      await downloadPhotoAsJpg(currentItem.fullPath, currentItem.title, currentItem.id);
+    } finally {
+      setIsDownloading(false);
+    }
   }
 
   return (
@@ -270,14 +283,15 @@ export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
               {isPlaying ? copy.pauseSlideshow : copy.playSlideshow}
             </button>
 
-            <a
-              href={currentItem.fullPath}
-              download={buildPhotoDownloadName(currentItem.title, currentItem.id, currentItem.fullPath)}
+            <button
+              type="button"
+              disabled={isDownloading}
               className="page-btn album-download-link"
+              onClick={() => void handleDownloadCurrent()}
               aria-label={`${copy.downloadPhoto} ${currentItem.title}`}
             >
               {copy.downloadPhoto}
-            </a>
+            </button>
 
             <button
               type="button"
