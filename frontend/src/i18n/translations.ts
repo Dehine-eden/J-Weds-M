@@ -17,6 +17,12 @@ export interface TranslationBundle {
     guestbook: string;
     sendWishes: string;
   };
+  theme: {
+    switchToDark: string;
+    switchToLight: string;
+    darkLabel: string;
+    lightLabel: string;
+  };
   intro: {
     amharicQr: string;
     amharicDefault: string;
@@ -147,6 +153,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       guestbook: 'Guestbook',
       sendWishes: 'Send Wishes',
     },
+    theme: {
+      switchToDark: 'Switch to dark mode',
+      switchToLight: 'Switch to light mode',
+      darkLabel: 'Dark',
+      lightLabel: 'Light',
+    },
     intro: {
       amharicQr: 'የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል',
       amharicDefault: 'በዚህ ልዩ ቀን ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን',
@@ -159,9 +171,9 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
     invitation: {
       qrPill: 'Scanned at the Celebration · Welcome',
       amharicBlessing: 'እንኳን የደስታችን ተካፋይ ሆናችሁ',
-      eyebrow: 'Together With Their Families',
+      eyebrow: 'Together With Our Beloved Ones',
       verse:
-        'Joyfully invite you to share in their love, laughter, and timeless memories as they begin their next chapter together with God.',
+        'Joyfully invite you to share in our love, laughter, and timeless memories as we begin our next chapter together with God.',
       dateTimeLabel: 'Date & Time',
       venueLabel: 'Venue',
       dressCodeLabel: 'Dress Code',
@@ -225,7 +237,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       title: 'Send Your Wishes & Pictures',
       subtitle: 'Photos are archived in full original quality and delivered straight to the couple.',
       nameLabel: 'Your Name',
-      namePlaceholder: 'e.g., Sofia & Daniel',
+      namePlaceholder: 'e.g., Nigussie / Haile',
       passcodeLabel: 'Event Passcode',
       passcodeHint: 'Printed beneath the QR code on your table card.',
       wishLabel: 'Your Wedding Wish',
@@ -275,6 +287,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       gallery: 'ፎቶዎች',
       guestbook: 'ምኞቶች',
       sendWishes: 'ምኞት ይላኩ',
+    },
+    theme: {
+      switchToDark: 'ወደ ጨለማ ገጽታ ቀይር',
+      switchToLight: 'ወደ ብርሃን ገጽታ ቀይር',
+      darkLabel: 'ጨለማ',
+      lightLabel: 'ብርሃን',
     },
     intro: {
       amharicQr: 'የደስታችን ተካፋይ ለመሆን ስለተገኙ ደስ ብሎናል',

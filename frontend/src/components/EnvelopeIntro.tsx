@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
 import type { Language, TranslationBundle } from '../i18n/translations';
+import type { ResolvedScheme } from '../utils/themePreference';
 import { LanguageToggle } from './LanguageToggle';
+import { ThemeToggle } from './ThemeToggle';
 import { EthiopianCrest, FloatingPetals, TibebBand } from './TibebOrnament';
 
 // #region Component Props & Constants
@@ -12,7 +14,10 @@ interface EnvelopeIntroProps {
   isQrArrival: boolean;
   lang: Language;
   copy: TranslationBundle['intro'];
+  themeCopy: TranslationBundle['theme'];
+  effectiveScheme: ResolvedScheme;
   onChangeLang: (nextLang: Language) => void;
+  onToggleTheme: () => void;
   onOpened: () => void;
 }
 
@@ -104,7 +109,10 @@ export function EnvelopeIntro({
   isQrArrival,
   lang,
   copy,
+  themeCopy,
+  effectiveScheme,
   onChangeLang,
+  onToggleTheme,
   onOpened,
 }: EnvelopeIntroProps) {
   const [opening, setOpening] = useState(false);
@@ -136,7 +144,14 @@ export function EnvelopeIntro({
 
           <div className="envelope-inner-frame">
             <div className="intro-lang-bar">
-              <LanguageToggle lang={lang} onChange={onChangeLang} />
+              <div className="header-controls">
+                <ThemeToggle
+                  effectiveScheme={effectiveScheme}
+                  copy={themeCopy}
+                  onToggle={onToggleTheme}
+                />
+                <LanguageToggle lang={lang} onChange={onChangeLang} />
+              </div>
             </div>
 
             <div className="intro-stagger-1">

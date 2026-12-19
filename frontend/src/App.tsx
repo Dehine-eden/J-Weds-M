@@ -5,6 +5,7 @@ import { InvitationCard } from './components/InvitationCard';
 import { LanguageToggle } from './components/LanguageToggle';
 import { PhotoGallery } from './components/PhotoGallery';
 import { ScheduleSection } from './components/ScheduleSection';
+import { ThemeToggle } from './components/ThemeToggle';
 import { WishUploadForm } from './components/WishUploadForm';
 import {
   getEventConfig,
@@ -24,6 +25,16 @@ import {
   type LocalGuestSubmission,
 } from './utils/localSubmissions';
 import { useScrollReveal } from './utils/scrollReveal';
+import {
+  applyColorSchemeMeta,
+  getColorSchemeStorageKey,
+  getSystemColorScheme,
+  readStoredColorScheme,
+  resolveEffectiveScheme,
+  toggleColorScheme,
+  type ColorSchemeOverride,
+  type ResolvedScheme,
+} from './utils/themePreference';
 
 // #region App Shell Component
 const galleryManifest = manifestJson as GalleryManifest;
@@ -34,6 +45,12 @@ export function App() {
   const isQrArrival = launchParams.source === 'qr';
   const [introOpen, setIntroOpen] = useState(true);
   const [lang, setLang] = useState<Language>(() => resolveInitialLanguage());
+  const [schemeOverride, setSchemeOverride] = useState<ColorSchemeOverride>(() =>
+    readStoredColorScheme()
+  );
+  const [systemScheme, setSystemScheme] = useState<ResolvedScheme>(() =>
+    getSystemColorScheme()
+  );
   const [mySubmissions, setMySubmissions] = useState<LocalGuestSubmission[]>(() =>
     loadLocalSubmissions()
   );
@@ -45,9 +62,41 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  // Synchronize <meta name="color-scheme">, OS scheme listener, and cross-tab storage sync.
+  useEffect(() => {
+    applyColorSchemeMeta(schemeOverride);
+  }, [schemeOverride]);
+
+  useEffect(() => {
+    if (!window.matchMedia) {
+      return;
+    }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setSystemScheme(event.matches ? 'dark' : 'light');
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === getColorSchemeStorageKey()) {
+        setSchemeOverride(readStoredColorScheme());
+      }
+    };
+    mediaQuery.addEventListener('change', handleMediaChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      mediaQuery.removeEventListener('change', handleMediaChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const effectiveScheme = resolveEffectiveScheme(schemeOverride, systemScheme);
+
   function handleLanguageChange(nextLang: Language): void {
     setLang(nextLang);
     saveLanguagePreference(nextLang);
+  }
+
+  function handleThemeToggle(): void {
+    setSchemeOverride((current) => toggleColorScheme(current, systemScheme));
   }
 
   function handleWishSubmitted(entry: LocalGuestSubmission): void {
@@ -70,7 +119,10 @@ export function App() {
         isQrArrival={isQrArrival}
         lang={lang}
         copy={copy.intro}
+        themeCopy={copy.theme}
+        effectiveScheme={effectiveScheme}
         onChangeLang={handleLanguageChange}
+        onToggleTheme={handleThemeToggle}
         onOpened={() => setIntroOpen(false)}
       />
     );
@@ -89,7 +141,14 @@ export function App() {
             {copy.nav.sendWishes}
           </a>
         </nav>
-        <LanguageToggle lang={lang} onChange={handleLanguageChange} />
+        <div className="header-controls">
+          <ThemeToggle
+            effectiveScheme={effectiveScheme}
+            copy={copy.theme}
+            onToggle={handleThemeToggle}
+          />
+          <LanguageToggle lang={lang} onChange={handleLanguageChange} />
+        </div>
       </header>
 
       <main className="main-stack">

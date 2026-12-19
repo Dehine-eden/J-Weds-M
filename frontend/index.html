@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var savedScheme = window.localStorage.getItem('color-scheme');
+        if (savedScheme === 'light' || savedScheme === 'dark') {
+          var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (schemeMeta) {
+            schemeMeta.setAttribute('content', savedScheme);
+          }
+        }
+      } catch (e) {
+        // Storage unavailable; preserve system default.
+      }
+    </script>
     <meta name="theme-color" content="#3D4F3E" />
     <link rel="icon" href="data:," />
     <meta name="description" content="Digital wedding invitation, couple photoshoot gallery, and original-quality guest wishes & photo sharing." />
