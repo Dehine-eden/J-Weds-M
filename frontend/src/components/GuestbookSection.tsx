@@ -10,7 +10,7 @@ import { TibebBand } from './TibebOrnament';
 type SlideDirection = 'next' | 'prev';
 type GalleryPreviewCopy = Pick<
   TranslationBundle['gallery'],
-  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto'
+  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto' | 'downloadPhoto'
 >;
 
 interface GuestbookSectionProps {

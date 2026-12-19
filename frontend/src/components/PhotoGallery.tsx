@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
+import { buildPhotoDownloadName } from '../utils/photoDownload';
 import { LightboxDialog } from './LightboxDialog';
 import { TibebBand } from './TibebOrnament';
 
@@ -268,6 +269,15 @@ export function PhotoGallery({ items, copy }: PhotoGalleryProps) {
             >
               {isPlaying ? copy.pauseSlideshow : copy.playSlideshow}
             </button>
+
+            <a
+              href={currentItem.fullPath}
+              download={buildPhotoDownloadName(currentItem.title, currentItem.id, currentItem.fullPath)}
+              className="page-btn album-download-link"
+              aria-label={`${copy.downloadPhoto} ${currentItem.title}`}
+            >
+              {copy.downloadPhoto}
+            </a>
 
             <button
               type="button"

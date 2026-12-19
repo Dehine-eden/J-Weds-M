@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { EventDisplayConfig, GalleryManifest } from '../config/eventConfig';
 import type { Language, TranslationBundle } from '../i18n/translations';
-import { downloadWeddingIcs } from '../utils/calendar';
+import { buildGoogleCalendarUrl, downloadWeddingIcs } from '../utils/calendar';
 import { EthiopianCrest, HeroOrganicBorder, TibebBand } from './TibebOrnament';
 
 // #region Countdown Helpers
@@ -59,6 +59,7 @@ export function InvitationCard({
   const venueName = lang === 'am' ? config.venueNameAm : config.venueName;
   const venueAddress = lang === 'am' ? config.venueAddressAm : config.venueAddress;
   const dressCode = lang === 'am' ? config.dressCodeAm : config.dressCode;
+  const googleCalendarUrl = buildGoogleCalendarUrl(config);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -143,13 +144,24 @@ export function InvitationCard({
           )}
 
           <div className="invite-cta-row">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => downloadWeddingIcs(config)}
-            >
-              {copy.addToCalendar}
-            </button>
+            {googleCalendarUrl ? (
+              <a
+                href={googleCalendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary"
+              >
+                {copy.addToCalendar}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => downloadWeddingIcs(config)}
+              >
+                {copy.addToCalendar}
+              </button>
+            )}
             {config.venueMapUrl && (
               <a
                 href={config.venueMapUrl}

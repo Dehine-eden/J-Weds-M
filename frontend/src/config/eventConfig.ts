@@ -11,6 +11,7 @@ export interface EventDisplayConfig {
   venueCity: string;
   venueAddress: string;
   venueMapUrl: string;
+  googleCalendarBaseUrl: string;
   dressCode: string;
   coupleNamesAm: string;
   eventDateDisplayAm: string;
@@ -97,6 +98,7 @@ export function getEventConfig(): EventDisplayConfig {
     venueCity,
     venueAddress,
     venueMapUrl: readSafeHttpUrl(env.VITE_VENUE_MAP_URL),
+    googleCalendarBaseUrl: readSafeHttpUrl(env.VITE_GOOGLE_CALENDAR_BASE_URL),
     dressCode,
     coupleNamesAm: readEnvText(env.VITE_COUPLE_NAMES_AM, coupleNames),
     eventDateDisplayAm: readEnvText(env.VITE_EVENT_DATE_DISPLAY_AM, eventDateDisplay),

@@ -68,6 +68,7 @@ export interface TranslationBundle {
     close: string;
     prevPhoto: string;
     nextPhoto: string;
+    downloadPhoto: string;
   };
   wishForm: {
     eyebrow: string;
@@ -240,6 +241,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       close: 'Close',
       prevPhoto: '← Previous',
       nextPhoto: 'Next →',
+      downloadPhoto: 'Download',
     },
     wishForm: {
       eyebrow: 'Guestbook & Original Photos',
@@ -384,6 +386,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       close: 'ዝጋ',
       prevPhoto: '← ቀዳሚ',
       nextPhoto: 'ቀጣይ →',
+      downloadPhoto: 'አውርድ',
     },
     wishForm: {
       eyebrow: 'የምኞት መጽሐፍ እና ዋና ፎቶዎች',

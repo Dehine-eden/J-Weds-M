@@ -10,6 +10,8 @@ import {
   createR2Client,
   listPaginatedPublicWishes,
   saveWishBackupJson,
+  uploadBufferToR2,
+  verifyProxyUploadToken,
   verifyR2UploadedFile,
   type PresignFileRequest,
   type VerifiedR2File,
@@ -50,6 +52,13 @@ interface CreateWishBody {
 interface WishesQuery {
   page?: string;
   limit?: string;
+}
+
+interface ProxyUploadQuery {
+  key?: string;
+  type?: string;
+  expires?: string;
+  token?: string;
 }
 
 interface RouteContext {
@@ -227,6 +236,48 @@ function parsePositiveQueryInt(raw: string | undefined, fallback: number): numbe
   return parsed;
 }
 
+function parseAllowedOrigins(rawOrigin: string): string[] | true {
+  const list = rawOrigin
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  return list.length > 0 ? list : true;
+}
+
+async function handleProxyUploadRoute(
+  ctx: RouteContext,
+  request: FastifyRequest<{ Querystring: ProxyUploadQuery; Body: Buffer }>,
+  reply: FastifyReply
+) {
+  const objectKey = typeof request.query?.key === 'string' ? request.query.key.trim() : '';
+  const contentType =
+    typeof request.query?.type === 'string' ? request.query.type.trim().toLowerCase() : '';
+  const expiresAt = Number.parseInt(String(request.query?.expires ?? ''), 10);
+  const token = typeof request.query?.token === 'string' ? request.query.token.trim() : '';
+
+  if (
+    !objectKey.startsWith('uploads/') ||
+    objectKey.includes('..') ||
+    !ALLOWED_IMAGE_MIMES.has(contentType) ||
+    !verifyProxyUploadToken(ctx.config, objectKey, contentType, expiresAt, token)
+  ) {
+    return reply.code(403).send({ ok: false, error: 'Invalid or expired upload authorization.' });
+  }
+
+  const bodyBuffer = request.body;
+  if (!Buffer.isBuffer(bodyBuffer) || bodyBuffer.length === 0 || bodyBuffer.length > ctx.config.maxFileSizeBytes) {
+    return reply.code(400).send({ ok: false, error: 'Uploaded photo is empty or exceeds size limit.' });
+  }
+
+  try {
+    await uploadBufferToR2(ctx.r2Client, ctx.config, objectKey, contentType, bodyBuffer);
+    return reply.code(200).send({ ok: true, objectKey });
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ ok: false, error: 'Storage relay failed. Please retry.' });
+  }
+}
+
 async function handleListWishesRoute(
   ctx: RouteContext,
   request: FastifyRequest<{ Querystring: WishesQuery }>,
@@ -260,11 +311,18 @@ async function buildServer() {
     telegramQueue: new TelegramDispatchQueue(),
   };
 
-  const app = Fastify({ logger: true });
+  const app = Fastify({ logger: true, bodyLimit: config.maxFileSizeBytes + 1024 * 1024 });
+  app.addContentTypeParser(
+    'application/octet-stream',
+    { parseAs: 'buffer', bodyLimit: config.maxFileSizeBytes },
+    (_req, body, done) => {
+      done(null, body);
+    }
+  );
   await app.register(helmet);
   await app.register(cors, {
-    origin: config.allowedOrigin ? [config.allowedOrigin] : true,
-    methods: ['GET', 'POST', 'OPTIONS'],
+    origin: parseAllowedOrigins(config.allowedOrigin),
+    methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
   });
   await app.register(rateLimit, { max: 120, timeWindow: '15 minutes' });
 
@@ -283,6 +341,12 @@ async function buildServer() {
     '/api/uploads/presign',
     { config: { rateLimit: { max: 25, timeWindow: '15 minutes' } } },
     (req: FastifyRequest<{ Body: PresignRequestBody }>, reply) => handlePresignRoute(ctx, req, reply)
+  );
+  app.post(
+    '/api/uploads/proxy',
+    { config: { rateLimit: { max: 50, timeWindow: '15 minutes' } } },
+    (req: FastifyRequest<{ Querystring: ProxyUploadQuery; Body: Buffer }>, reply) =>
+      handleProxyUploadRoute(ctx, req, reply)
   );
   app.post(
     '/api/wishes',

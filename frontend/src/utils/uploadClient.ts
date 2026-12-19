@@ -10,6 +10,8 @@ export interface PresignedUploadTarget {
   uploadUrl: string;
   contentType: string;
   originalName: string;
+  proxyToken?: string;
+  proxyExpiresAt?: number;
 }
 
 export interface PresignBatchResponse {
@@ -112,19 +114,17 @@ export async function requestPresignedUploads(
   return data;
 }
 
-/**
- * Streams an original-resolution file directly to Cloudflare R2 via XMLHttpRequest
- * so mobile guests get real-time byte-level upload progress feedback.
- */
-export function uploadFileToR2WithProgress(
-  uploadUrl: string,
-  file: File,
-  contentType: string,
-  onProgress: (percent: number) => void,
-  signal?: AbortSignal
-): Promise<void> {
+function sendXhrBinaryUpload(params: {
+  method: 'PUT' | 'POST';
+  url: string;
+  body: File | ArrayBuffer;
+  contentType: string;
+  fileName: string;
+  onProgress: (percent: number) => void;
+  signal?: AbortSignal;
+}): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
+    if (params.signal?.aborted) {
       reject(new DOMException('Upload cancelled by guest.', 'AbortError'));
       return;
     }
@@ -134,26 +134,26 @@ export function uploadFileToR2WithProgress(
       xhr.abort();
     };
     const cleanupSignal = () => {
-      signal?.removeEventListener('abort', handleAbortSignal);
+      params.signal?.removeEventListener('abort', handleAbortSignal);
     };
-    signal?.addEventListener('abort', handleAbortSignal, { once: true });
+    params.signal?.addEventListener('abort', handleAbortSignal, { once: true });
 
-    xhr.open('PUT', uploadUrl);
-    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.open(params.method, params.url);
+    xhr.setRequestHeader('Content-Type', params.contentType);
 
     xhr.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable && event.total > 0) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
+        params.onProgress(Math.round((event.loaded / event.total) * 100));
       }
     });
 
     xhr.addEventListener('load', () => {
       cleanupSignal();
       if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress(100);
+        params.onProgress(100);
         resolve();
       } else {
-        reject(new Error(`Storage upload failed (${xhr.status}) for ${file.name}.`));
+        reject(new Error(`Storage upload failed (${xhr.status}) for ${params.fileName}.`));
       }
     });
 
@@ -164,11 +164,60 @@ export function uploadFileToR2WithProgress(
 
     xhr.addEventListener('error', () => {
       cleanupSignal();
-      reject(new Error(`Network error while uploading ${file.name}. Please retry.`));
+      reject(new Error(`Network error while uploading ${params.fileName}. Please retry.`));
     });
 
-    xhr.send(file);
+    xhr.send(params.body);
   });
+}
+
+function buildBackendProxyUploadPath(target: PresignedUploadTarget): string {
+  const query = new URLSearchParams({
+    key: target.objectKey,
+    type: target.contentType,
+    expires: String(target.proxyExpiresAt ?? 0),
+    token: target.proxyToken ?? '',
+  });
+  return `/api/uploads/proxy?${query.toString()}`;
+}
+
+/**
+ * Streams an original-resolution photo directly to R2/B2, falling back automatically
+ * through the authenticated backend relay whenever mobile CORS or virtual file handles fail.
+ */
+export async function uploadFileWithProxyFallback(
+  apiBaseUrl: string,
+  target: PresignedUploadTarget,
+  file: File,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    await sendXhrBinaryUpload({
+      method: 'PUT',
+      url: target.uploadUrl,
+      body: file,
+      contentType: target.contentType,
+      fileName: file.name,
+      onProgress,
+      signal,
+    });
+  } catch (directErr) {
+    if (isUploadAbortError(directErr) || !target.proxyToken || !target.proxyExpiresAt) {
+      throw directErr;
+    }
+    onProgress(0);
+    const bytes = await file.arrayBuffer();
+    await sendXhrBinaryUpload({
+      method: 'POST',
+      url: buildApiUrl(apiBaseUrl, buildBackendProxyUploadPath(target)),
+      body: bytes,
+      contentType: 'application/octet-stream',
+      fileName: file.name,
+      onProgress,
+      signal,
+    });
+  }
 }
 
 export async function submitWishRecord(

@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { GalleryItem } from '../config/eventConfig';
 import type { TranslationBundle } from '../i18n/translations';
 import { closeTopLayerDialog, isBackdropClickOutsideDialog } from '../utils/dialogHelpers';
+import { buildPhotoDownloadName } from '../utils/photoDownload';
 
 // #region Lightbox Props & Helpers
 interface LightboxDialogProps {
   items: GalleryItem[];
   activeIndex: number | null;
-  copy: Pick<TranslationBundle['gallery'], 'close' | 'prevPhoto' | 'nextPhoto'>;
+  copy: Pick<TranslationBundle['gallery'], 'close' | 'prevPhoto' | 'nextPhoto'> & {
+    downloadPhoto?: string;
+  };
   onClose: () => void;
   onNavigate: (nextIndex: number) => void;
 }
@@ -58,24 +61,36 @@ function LightboxContent({
   item: GalleryItem;
   index: number;
   total: number;
-  copy: Pick<TranslationBundle['gallery'], 'close' | 'prevPhoto' | 'nextPhoto'>;
+  copy: LightboxDialogProps['copy'];
   onClose: () => void;
   onStep: (delta: number) => void;
 }) {
+  const downloadFile = buildPhotoDownloadName(item.title, item.id, item.fullPath);
+
   return (
     <div className="lightbox-shell">
       <div className="lightbox-topbar">
         <span className="lightbox-counter">
           {index + 1} / {total} · {item.dateLabel}
         </span>
-        <button
-          type="button"
-          className="lightbox-close-btn"
-          onClick={onClose}
-          aria-label={copy.close}
-        >
-          {copy.close}
-        </button>
+        <div className="lightbox-topbar-actions">
+          <a
+            href={item.fullPath}
+            download={downloadFile}
+            className="lightbox-download-btn"
+            aria-label={`${copy.downloadPhoto ?? 'Download'} ${item.title}`}
+          >
+            {copy.downloadPhoto ?? 'Download'}
+          </a>
+          <button
+            type="button"
+            className="lightbox-close-btn"
+            onClick={onClose}
+            aria-label={copy.close}
+          >
+            {copy.close}
+          </button>
+        </div>
       </div>
 
       <figure className="lightbox-figure">

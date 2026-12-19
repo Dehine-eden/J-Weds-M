@@ -1448,8 +1448,18 @@ body {
   color: var(--olive-sage);
 }
 
+.lightbox-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .lightbox-close-btn,
+.lightbox-download-btn,
 .lightbox-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0.45rem 1rem;
   border-radius: 999px;
@@ -1458,7 +1468,15 @@ body {
   color: var(--olive-deep);
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.album-download-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 .lightbox-figure {

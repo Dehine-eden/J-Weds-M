@@ -27,8 +27,32 @@ function escapeIcsText(value: string): string {
 }
 
 /**
+ * Builds a Google Calendar event creation URL pre-populated with wedding event details
+ * using the deployment-configured calendar base origin.
+ */
+export function buildGoogleCalendarUrl(config: EventDisplayConfig): string {
+  if (!config.googleCalendarBaseUrl) {
+    return '';
+  }
+  const start = new Date(config.eventDateIso);
+  if (Number.isNaN(start.getTime())) {
+    return '';
+  }
+  const end = new Date(start.getTime() + 6 * 60 * 60 * 1000);
+  const query = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${config.coupleNames} Wedding Celebration`,
+    dates: `${formatUtcIcsDate(start)}/${formatUtcIcsDate(end)}`,
+    location: `${config.venueName}, ${config.venueAddress}`,
+    details: `Dress code: ${config.dressCode}`,
+  });
+  const separator = config.googleCalendarBaseUrl.includes('?') ? '&' : '?';
+  return `${config.googleCalendarBaseUrl}${separator}${query.toString()}`;
+}
+
+/**
  * Generates and downloads an offline-compatible .ics calendar invite
- * without external API dependencies or regex parsing.
+ * when no Google Calendar base URL is configured.
  */
 export function downloadWeddingIcs(config: EventDisplayConfig): void {
   const start = new Date(config.eventDateIso);

@@ -10,7 +10,7 @@ import {
   isUploadAbortError,
   requestPresignedUploads,
   submitWishRecord,
-  uploadFileToR2WithProgress,
+  uploadFileWithProxyFallback,
   type ServerCapabilities,
 } from '../utils/uploadClient';
 import { LightboxDialog } from './LightboxDialog';
@@ -19,7 +19,7 @@ import { TibebBand } from './TibebOrnament';
 // #region Form Types & Constants
 type GalleryPreviewCopy = Pick<
   TranslationBundle['gallery'],
-  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto'
+  'tapToEnlarge' | 'close' | 'prevPhoto' | 'nextPhoto' | 'downloadPhoto'
 >;
 
 interface SelectedPhotoItem {
@@ -179,10 +179,10 @@ async function uploadSelectedFilesSequential(
     const target = presign.uploads[i];
     onProgress(item.id, 0, 'uploading');
     try {
-      await uploadFileToR2WithProgress(
-        target.uploadUrl,
+      await uploadFileWithProxyFallback(
+        apiBaseUrl,
+        target,
         item.file,
-        target.contentType,
         (pct) => onProgress(item.id, pct, 'uploading'),
         signal
       );

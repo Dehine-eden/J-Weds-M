@@ -72,20 +72,42 @@ export function loadLocalSubmissions(): LocalGuestSubmission[] {
   }
 }
 
+function tryWriteLocalSubmissions(entries: LocalGuestSubmission[]): boolean {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function stripPreviewDataUrls(entry: LocalGuestSubmission): LocalGuestSubmission {
+  return {
+    ...entry,
+    photos: entry.photos.map((photo) => ({ name: photo.name, dataUrl: '' })),
+  };
+}
+
+/**
+ * Persists recent submissions locally, clearing preview images from oldest
+ * entries first if browser storage approaches its ~5 MB quota.
+ */
 export function saveLocalSubmission(entry: LocalGuestSubmission): LocalGuestSubmission[] {
   const existing = loadLocalSubmissions().filter((item) => item.id !== entry.id);
   const updated = [entry, ...existing].slice(0, MAX_SAVED_SUBMISSIONS);
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch {
-    // Fallback without photo dataUrls if storage quota is tight
-    const compact = updated.map((item) => ({ ...item, photos: [] }));
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
-    } catch {
-      // Ignore storage failures in private browsing mode
+
+  if (tryWriteLocalSubmissions(updated)) {
+    return updated;
+  }
+
+  const candidate = [...updated];
+  for (let i = candidate.length - 1; i >= 0; i -= 1) {
+    candidate[i] = stripPreviewDataUrls(candidate[i]);
+    if (tryWriteLocalSubmissions(candidate)) {
+      return updated;
     }
   }
+
   return updated;
 }
 // #endregion

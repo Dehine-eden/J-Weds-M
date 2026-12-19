@@ -24,6 +24,8 @@ export interface PresignedUploadItem {
   uploadUrl: string;
   contentType: string;
   originalName: string;
+  proxyToken: string;
+  proxyExpiresAt: number;
 }
 
 export interface VerifiedR2File {
@@ -75,9 +77,61 @@ export function createR2Client(config: AppConfig): S3Client {
   });
 }
 
+function buildProxyHmacKey(config: AppConfig): string {
+  return crypto
+    .createHash('sha256')
+    .update(`${config.r2SecretAccessKey}:${config.telegramBotToken}`)
+    .digest('hex');
+}
+
+export function signProxyUploadToken(
+  config: AppConfig,
+  objectKey: string,
+  contentType: string,
+  expiresAt: number
+): string {
+  const payload = `${objectKey}|${contentType}|${expiresAt}`;
+  return crypto.createHmac('sha256', buildProxyHmacKey(config)).update(payload).digest('hex');
+}
+
+export function verifyProxyUploadToken(
+  config: AppConfig,
+  objectKey: string,
+  contentType: string,
+  expiresAt: number,
+  providedToken: string
+): boolean {
+  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt || providedToken.length !== 64) {
+    return false;
+  }
+  const expected = signProxyUploadToken(config, objectKey, contentType, expiresAt);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(providedToken, 'utf8'), Buffer.from(expected, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+export async function uploadBufferToR2(
+  client: S3Client,
+  config: AppConfig,
+  objectKey: string,
+  contentType: string,
+  body: Buffer
+): Promise<void> {
+  await client.send(
+    new PutObjectCommand({
+      Bucket: config.r2Bucket,
+      Key: objectKey,
+      ContentType: contentType,
+      Body: body,
+    })
+  );
+}
+
 /**
- * Generates short-lived presigned PUT URLs so guest browsers upload original
- * high-resolution photos straight into Cloudflare R2 without buffering on Node.
+ * Generates short-lived presigned PUT URLs (plus signed backend relay fallback tokens)
+ * so guest browsers upload original high-resolution photos straight into storage or via relay.
  */
 export async function createPresignedUploadBatch(
   client: S3Client,
@@ -86,6 +140,7 @@ export async function createPresignedUploadBatch(
 ): Promise<{ submissionId: string; uploads: PresignedUploadItem[] }> {
   const submissionId = crypto.randomUUID();
   const uploads: PresignedUploadItem[] = [];
+  const proxyExpiresAt = Date.now() + config.presignTtlSeconds * 1000;
 
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i];
@@ -99,12 +154,15 @@ export async function createPresignedUploadBatch(
     const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: config.presignTtlSeconds,
     });
+    const proxyToken = signProxyUploadToken(config, objectKey, file.contentType, proxyExpiresAt);
 
     uploads.push({
       objectKey,
       uploadUrl,
       contentType: file.contentType,
       originalName: safeName,
+      proxyToken,
+      proxyExpiresAt,
     });
   }
 
