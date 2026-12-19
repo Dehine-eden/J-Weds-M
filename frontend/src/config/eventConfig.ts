@@ -12,6 +12,9 @@ export interface EventDisplayConfig {
   venueAddress: string;
   venueMapUrl: string;
   googleCalendarBaseUrl: string;
+  weddingMusicPath: string;
+  weddingYoutubeId: string;
+  youtubeEmbedBaseUrl: string;
   dressCode: string;
   coupleNamesAm: string;
   eventDateDisplayAm: string;
@@ -79,6 +82,25 @@ function readEnvText(value: unknown, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+function sanitizeVideoId(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    return '';
+  }
+  let clean = '';
+  for (const ch of raw.trim()) {
+    const isOk =
+      (ch >= 'a' && ch <= 'z') ||
+      (ch >= 'A' && ch <= 'Z') ||
+      (ch >= '0' && ch <= '9') ||
+      ch === '-' ||
+      ch === '_';
+    if (isOk && clean.length < 32) {
+      clean += ch;
+    }
+  }
+  return clean;
+}
+
 export function getEventConfig(): EventDisplayConfig {
   const env = import.meta.env;
   const coupleNames = readEnvText(env.VITE_COUPLE_NAMES, 'Mike & J');
@@ -102,6 +124,9 @@ export function getEventConfig(): EventDisplayConfig {
     venueAddress,
     venueMapUrl: readSafeHttpUrl(env.VITE_VENUE_MAP_URL),
     googleCalendarBaseUrl: readSafeHttpUrl(env.VITE_GOOGLE_CALENDAR_BASE_URL),
+    weddingMusicPath: readEnvText(env.VITE_WEDDING_MUSIC_PATH, ''),
+    weddingYoutubeId: sanitizeVideoId(env.VITE_WEDDING_YOUTUBE_ID),
+    youtubeEmbedBaseUrl: readSafeHttpUrl(env.VITE_YOUTUBE_EMBED_BASE_URL),
     dressCode,
     coupleNamesAm: readEnvText(env.VITE_COUPLE_NAMES_AM, coupleNames),
     eventDateDisplayAm: readEnvText(env.VITE_EVENT_DATE_DISPLAY_AM, eventDateDisplay),

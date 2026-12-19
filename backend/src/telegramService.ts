@@ -9,6 +9,7 @@ export interface TelegramSubmissionPayload {
   guestName: string;
   wishMessage: string;
   attendance?: GuestAttendance;
+  attendingTotalCount?: number;
   source: string;
   files: VerifiedR2File[];
 }
@@ -108,6 +109,9 @@ function formatWishHtml(payload: TelegramSubmissionPayload): string {
     `<b>New Wedding Wish</b>`,
     `<b>From:</b> ${safeName}`,
     ...(rsvpLabel ? [`<b>RSVP:</b> ${rsvpLabel}`] : []),
+    ...(typeof payload.attendingTotalCount === 'number'
+      ? [`<b>Total Attending in Person:</b> ${payload.attendingTotalCount}`]
+      : []),
     `<b>Source via:</b> ${safeSource}`,
     ``,
     wishLine,

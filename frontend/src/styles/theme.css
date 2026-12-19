@@ -47,9 +47,8 @@
 }
 
 @supports not (color: light-dark(white, black)) {
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg-ivory: #1a1410;
+  :root:has(> head > meta[name='color-scheme'][content='dark']) {
+    --bg-ivory: #1a1410;
       --bg-cream: #241c16;
       --surface-card: #292019;
       --surface-card-alt: #211914;
@@ -82,7 +81,6 @@
       --btn-accent-ink: #1a1410;
       --lightbox-media-bg: #110d0a;
       --shadow-soft: 0 18px 44px rgb(0 0 0 / 0.42);
-    }
   }
 }
 
@@ -311,15 +309,15 @@ body {
 
 .envelope-stage {
   position: relative;
-  width: min(100%, 560px);
-  min-height: clamp(255px, 44vw, 315px);
-  display: grid;
-  place-items: center;
+  width: min(100%, 540px);
+  height: clamp(255px, 44vw, 315px);
+  display: block;
   perspective: 1200px;
 }
 
 .envelope-stage.is-unfolded {
-  min-height: auto;
+  height: auto;
+  min-height: clamp(255px, 44vw, 315px);
   padding-top: 1.5rem;
   padding-bottom: 1.5rem;
 }
@@ -357,10 +355,9 @@ body {
 
 .envelope-pocket-front {
   position: relative;
-  grid-area: 1 / 1;
   z-index: 3;
   width: 100%;
-  min-height: clamp(255px, 44vw, 315px);
+  height: 100%;
   border-radius: 26px;
   overflow: hidden;
   display: flex;
@@ -371,8 +368,8 @@ body {
     linear-gradient(180deg, var(--envelope-card-top) 0%, var(--bg-cream) 100%);
   color: var(--ink-primary);
   box-shadow:
-    0 24px 56px rgb(12 8 5 / 0.4),
-    0 0 0 1px rgb(219 180 104 / 0.16);
+    0 24px 56px rgb(12 8 5 / 0.36),
+    0 0 0 1px rgb(219 180 104 / 0.2);
   transition:
     transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.55s ease;
@@ -381,7 +378,7 @@ body {
 .envelope-stage.is-unfolded .envelope-pocket-front {
   position: absolute;
   inset: auto 0 -10px;
-  min-height: 170px;
+  height: 170px;
   opacity: 0.22;
   pointer-events: none;
   transform: translateY(58px) scale(0.95);
@@ -463,26 +460,31 @@ body {
 @keyframes sealPulseHalo {
   0%,
   100% {
+    transform: translateX(-50%) scale(1);
     box-shadow:
-      0 8px 18px rgb(12 8 5 / 0.35),
-      0 0 0 0 rgb(219 180 104 / 0.55);
+      0 6px 16px rgb(36 25 19 / 0.32),
+      0 0 0 0 rgb(184 141 68 / 0.75),
+      0 0 0 0 rgb(140 38 38 / 0.35);
   }
   55% {
+    transform: translateX(-50%) scale(1.06);
     box-shadow:
-      0 8px 18px rgb(12 8 5 / 0.35),
-      0 0 0 11px rgb(219 180 104 / 0);
+      0 10px 22px rgb(36 25 19 / 0.28),
+      0 0 0 14px rgb(184 141 68 / 0),
+      0 0 0 22px rgb(140 38 38 / 0);
   }
 }
 
 .envelope-wax-seal {
   position: absolute;
   left: 50%;
-  bottom: -4px;
+  bottom: -6px;
   transform: translateX(-50%);
-  min-width: 58px;
+  min-width: 64px;
   min-height: 44px;
-  padding: 0.35rem 0.75rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
+  border: 1.5px solid #f7e6bf;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -498,7 +500,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .envelope-stage.is-folded .envelope-wax-seal {
-    animation: sealPulseHalo 2.4s ease-in-out infinite;
+    animation: sealPulseHalo 2.1s ease-in-out infinite;
   }
 }
 
@@ -535,19 +537,24 @@ body {
 }
 
 .envelope-letter-card {
-  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
+  height: 100%;
   width: min(100%, 490px);
   margin-inline: auto;
   opacity: 0;
   pointer-events: none;
   z-index: 2;
-  transform: translateY(36px) scale(0.92);
+  transform: translateY(24px) scale(0.92);
   transition:
     transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.55s ease;
 }
 
 .envelope-stage.is-unfolded .envelope-letter-card {
+  position: relative;
+  inset: auto;
+  height: auto;
   opacity: 1;
   pointer-events: auto;
   z-index: 4;
@@ -833,7 +840,8 @@ body {
   flex-shrink: 0;
 }
 
-.theme-toggle-btn {
+.theme-toggle-btn,
+.music-toggle-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -852,18 +860,42 @@ body {
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.theme-toggle-btn:hover {
+.theme-toggle-btn:hover,
+.music-toggle-btn:hover {
   background: var(--bg-cream);
   border-color: var(--gold-champagne);
 }
 
+.music-toggle-btn.is-playing {
+  background: var(--olive-soft);
+  border-color: var(--gold-champagne);
+}
+
+.wedding-youtube-dock {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  width: 200px;
+  height: 112px;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.wedding-youtube-dock iframe {
+  border: 0;
+}
+
 @media (max-width: 520px) {
-  .theme-toggle-btn {
+  .theme-toggle-btn,
+  .music-toggle-btn {
     padding: 0;
     width: 44px;
   }
 
-  .theme-toggle-label {
+  .theme-toggle-label,
+  .music-toggle-label {
     display: none;
   }
 }

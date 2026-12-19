@@ -23,6 +23,12 @@ export interface TranslationBundle {
     darkLabel: string;
     lightLabel: string;
   };
+  music: {
+    labelOn: string;
+    labelOff: string;
+    muteAria: string;
+    unmuteAria: string;
+  };
   intro: {
     postLabel: string;
     tapFlapHint: string;
@@ -186,6 +192,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       darkLabel: 'Dark',
       lightLabel: 'Light',
     },
+    music: {
+      labelOn: 'Music',
+      labelOff: 'Muted',
+      muteAria: 'Mute wedding background music',
+      unmuteAria: 'Play wedding background music',
+    },
     intro: {
       postLabel: 'Miki weds Jerry',
       tapFlapHint: 'Tap the upper fold to open',
@@ -214,7 +226,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       addToCalendar: 'Add to Calendar',
       openMap: 'Open Venue Map',
       sharePhotosWishes: 'Share Photos & Wishes',
-      liveTodayBanner: 'Happily Celebrating Together Today · Share Your Photos Below!',
+      liveTodayBanner: 'Let us celebrate Happily Together Today · Share Your Photos Below!',
     },
     schedule: {
       eyebrow: 'The Celebration',
@@ -347,6 +359,12 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       switchToLight: 'ወደ ብርሃን ገጽታ ቀይር',
       darkLabel: 'ጨለማ',
       lightLabel: 'ብርሃን',
+    },
+    music: {
+      labelOn: 'ሙዚቃ',
+      labelOff: 'ድምፅ ጠፍቷል',
+      muteAria: 'የሰርጉን ሙዚቃ አቁም',
+      unmuteAria: 'የሰርጉን ሙዚቃ አጫውት',
     },
     intro: {
       postLabel: 'Miki weds Jerry',

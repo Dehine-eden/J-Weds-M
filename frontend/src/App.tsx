@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import {
+  BackgroundMusicPlayer,
+  MusicToggleButton,
+  useWeddingMusicState,
+} from './components/BackgroundMusicPlayer';
 import { EnvelopeIntro } from './components/EnvelopeIntro';
 import { GuestbookSection } from './components/GuestbookSection';
 import { InvitationCard } from './components/InvitationCard';
@@ -90,6 +95,7 @@ export function App() {
     loadLocalSubmissions()
   );
   const [guestbookRefreshTick, setGuestbookRefreshTick] = useState(0);
+  const music = useWeddingMusicState(config);
 
   useScrollReveal(!introOpen);
   const activeSection = useActiveNavSection(!introOpen, [
@@ -151,80 +157,100 @@ export function App() {
   const dateDisplay = lang === 'am' ? config.eventDateDisplayAm : config.eventDateDisplay;
   const venueCity = lang === 'am' ? config.venueCityAm : config.venueCity;
 
-  if (introOpen) {
-    return (
-      <EnvelopeIntro
-        coupleNames={coupleNames}
-        monogram={config.monogram}
-        dateDisplay={dateDisplay}
-        venueCity={venueCity}
-        isQrArrival={isQrArrival}
-        lang={lang}
-        copy={copy.intro}
-        themeCopy={copy.theme}
-        effectiveScheme={effectiveScheme}
-        onChangeLang={handleLanguageChange}
-        onToggleTheme={handleThemeToggle}
-        onOpened={() => setIntroOpen(false)}
-      />
-    );
-  }
-
   return (
-    <div className="page-shell page-reveal-enter">
-      <header className="sticky-nav" aria-label="Quick navigation">
-        <span className="nav-monogram">{config.monogram}</span>
-        <StickyHeaderNav
-          monogram={config.monogram}
-          activeSection={activeSection}
-          navCopy={copy.nav}
-        />
-        <div className="header-controls">
-          <ThemeToggle
-            effectiveScheme={effectiveScheme}
-            copy={copy.theme}
-            onToggle={handleThemeToggle}
-          />
-          <LanguageToggle lang={lang} onChange={handleLanguageChange} />
-        </div>
-      </header>
+    <>
+      <BackgroundMusicPlayer
+        musicPath={config.weddingMusicPath}
+        youtubeId={config.weddingYoutubeId}
+        youtubeEmbedBaseUrl={config.youtubeEmbedBaseUrl}
+        started={music.started}
+        playing={music.playing}
+        onPauseForVisibility={music.pause}
+      />
 
-      <main className="main-stack">
-        <InvitationCard
-          config={config}
-          hero={galleryManifest.hero}
+      {introOpen ? (
+        <EnvelopeIntro
+          coupleNames={coupleNames}
+          monogram={config.monogram}
+          dateDisplay={dateDisplay}
+          venueCity={venueCity}
           isQrArrival={isQrArrival}
           lang={lang}
-          copy={copy.invitation}
+          copy={copy.intro}
+          themeCopy={copy.theme}
+          musicCopy={copy.music}
+          effectiveScheme={effectiveScheme}
+          hasMusic={music.hasMusic}
+          musicPlaying={music.playing}
+          onChangeLang={handleLanguageChange}
+          onToggleTheme={handleThemeToggle}
+          onToggleMusic={music.toggle}
+          onStartMusic={music.start}
+          onOpened={() => setIntroOpen(false)}
         />
-        <ScheduleSection config={config} lang={lang} copy={copy.schedule} />
-        <PhotoGallery items={galleryManifest.items} lang={lang} copy={copy.gallery} />
-        <WishUploadForm
-          apiBaseUrl={config.apiBaseUrl}
-          defaultPasscodeRequired={config.requirePasscode}
-          initialPasscode={launchParams.code}
-          source={launchParams.source}
-          copy={copy.wishForm}
-          galleryCopy={copy.gallery}
-          onWishSubmitted={handleWishSubmitted}
-        />
-        <GuestbookSection
-          apiBaseUrl={config.apiBaseUrl}
-          mySubmissions={mySubmissions}
-          refreshTick={guestbookRefreshTick}
-          lang={lang}
-          copy={copy.guestbook}
-          galleryCopy={copy.gallery}
-        />
-      </main>
+      ) : (
+        <div className="page-shell page-reveal-enter">
+          <header className="sticky-nav" aria-label="Quick navigation">
+            <span className="nav-monogram">{config.monogram}</span>
+            <StickyHeaderNav
+              monogram={config.monogram}
+              activeSection={activeSection}
+              navCopy={copy.nav}
+            />
+            <div className="header-controls">
+              <MusicToggleButton
+                hasMusic={music.hasMusic}
+                playing={music.playing}
+                copy={copy.music}
+                onToggle={music.toggle}
+              />
+              <ThemeToggle
+                effectiveScheme={effectiveScheme}
+                copy={copy.theme}
+                onToggle={handleThemeToggle}
+              />
+              <LanguageToggle lang={lang} onChange={handleLanguageChange} />
+            </div>
+          </header>
 
-      <footer className="site-footer">
-        <p>
-          {coupleNames} · {dateDisplay}
-        </p>
-        <p className="footer-sub">{copy.footer.sub}</p>
-      </footer>
-    </div>
+          <main className="main-stack">
+            <InvitationCard
+              config={config}
+              hero={galleryManifest.hero}
+              isQrArrival={isQrArrival}
+              lang={lang}
+              copy={copy.invitation}
+            />
+            <ScheduleSection config={config} lang={lang} copy={copy.schedule} />
+            <PhotoGallery items={galleryManifest.items} lang={lang} copy={copy.gallery} />
+            <WishUploadForm
+              apiBaseUrl={config.apiBaseUrl}
+              defaultPasscodeRequired={config.requirePasscode}
+              initialPasscode={launchParams.code}
+              source={launchParams.source}
+              copy={copy.wishForm}
+              galleryCopy={copy.gallery}
+              onWishSubmitted={handleWishSubmitted}
+            />
+            <GuestbookSection
+              apiBaseUrl={config.apiBaseUrl}
+              mySubmissions={mySubmissions}
+              refreshTick={guestbookRefreshTick}
+              lang={lang}
+              copy={copy.guestbook}
+              galleryCopy={copy.gallery}
+            />
+          </main>
+
+          <footer className="site-footer">
+            <p>
+              {coupleNames} · {dateDisplay}
+            </p>
+            <p className="footer-sub">{copy.footer.sub}</p>
+          </footer>
+        </div>
+      )}
+    </>
   );
 }
 

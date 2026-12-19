@@ -372,4 +372,22 @@ export async function listPaginatedPublicWishes(
 
   return { items, page, limit, totalCount, totalPages };
 }
+
+/**
+ * Computes the running count of guests who selected "Attending in Person" across all
+ * persisted wish backup records, leveraging the immutable wishEntryCache for speed.
+ */
+export async function countAttendingInPerson(client: S3Client, bucket: string): Promise<number> {
+  const sortedKeys = await getSortedWishKeys(client, bucket);
+  const loaded = await Promise.all(
+    sortedKeys.map((key) => readSinglePublicWish(client, bucket, key))
+  );
+  let attendingCount = 0;
+  for (const item of loaded) {
+    if (item?.attendance === 'attending') {
+      attendingCount += 1;
+    }
+  }
+  return attendingCount;
+}
 // #endregion

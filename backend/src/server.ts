@@ -6,6 +6,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { loadConfig, type AppConfig } from './config.js';
 import {
+  countAttendingInPerson,
   createPresignedUploadBatch,
   createR2Client,
   listPaginatedPublicWishes,
@@ -208,12 +209,15 @@ async function handleCreateWishRoute(
       files: verifiedFiles,
     });
 
+    const attendingTotalCount = await countAttendingInPerson(ctx.r2Client, ctx.config.r2Bucket);
+
     await ctx.telegramQueue.enqueue(() =>
       dispatchWishToTelegram(ctx.config, ctx.r2Client, {
         submissionId: parsed.submissionId,
         guestName: parsed.guestName,
         wishMessage: parsed.wishMessage,
         attendance: parsed.attendance,
+        attendingTotalCount,
         source: parsed.source,
         files: verifiedFiles,
       })

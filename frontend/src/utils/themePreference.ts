@@ -8,7 +8,7 @@ const STORAGE_KEY = 'color-scheme';
 // #region Color Scheme Persistence & Toggle Helpers
 /**
  * Reads the persisted color-scheme override from localStorage.
- * Returns null when the user has not pinned light or dark (follow OS).
+ * Returns null when the user has not chosen dark mode (defaults to light theme).
  */
 export function readStoredColorScheme(): ColorSchemeOverride {
   try {
@@ -23,28 +23,24 @@ export function readStoredColorScheme(): ColorSchemeOverride {
 }
 
 /**
- * Queries the active operating system color-scheme preference.
+ * Returns the default initial color scheme (light theme unless guest chooses dark).
  */
 export function getSystemColorScheme(): ResolvedScheme {
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return 'light';
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'light';
 }
 
 /**
- * Computes the effective light/dark appearance from an optional user override and OS setting.
+ * Resolves the effective appearance, defaulting cleanly to light theme.
  */
 export function resolveEffectiveScheme(
   override: ColorSchemeOverride,
-  systemScheme: ResolvedScheme,
+  _systemScheme?: ResolvedScheme,
 ): ResolvedScheme {
-  return override ?? systemScheme;
+  return override ?? 'light';
 }
 
 /**
- * Synchronizes the document <meta name="color-scheme"> element so CSS light-dark()
- * responds immediately without animating unrelated layout properties.
+ * Synchronizes <meta name="color-scheme"> cleanly (defaults to light).
  */
 export function applyColorSchemeMeta(override: ColorSchemeOverride): void {
   if (typeof document === 'undefined') {
@@ -52,35 +48,28 @@ export function applyColorSchemeMeta(override: ColorSchemeOverride): void {
   }
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) {
-    meta.setAttribute('content', override ?? 'light dark');
+    meta.setAttribute('content', override ?? 'light');
   }
 }
 
 /**
- * Two-state smart toggle: switches to the opposite of the currently displayed scheme.
- * When the toggled target matches the OS preference, removes any stored override so the
- * site returns to following OS changes automatically.
+ * Toggles cleanly between light (default) and dark mode, persisting guest preference.
  */
 export function toggleColorScheme(
   currentOverride: ColorSchemeOverride,
-  systemScheme: ResolvedScheme,
+  _systemScheme?: ResolvedScheme,
 ): ColorSchemeOverride {
-  const effective = resolveEffectiveScheme(currentOverride, systemScheme);
+  const effective = resolveEffectiveScheme(currentOverride);
   const nextTarget: ResolvedScheme = effective === 'dark' ? 'light' : 'dark';
-  const nextOverride: ColorSchemeOverride = nextTarget === systemScheme ? null : nextTarget;
 
   try {
-    if (nextOverride === null) {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(STORAGE_KEY, nextOverride);
-    }
+    window.localStorage.setItem(STORAGE_KEY, nextTarget);
   } catch {
     // Ignore storage quota or private-browsing write restrictions.
   }
 
-  applyColorSchemeMeta(nextOverride);
-  return nextOverride;
+  applyColorSchemeMeta(nextTarget);
+  return nextTarget;
 }
 
 export function getColorSchemeStorageKey(): string {

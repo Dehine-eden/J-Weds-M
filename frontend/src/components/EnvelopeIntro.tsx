@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
 import type { Language, TranslationBundle } from '../i18n/translations';
 import type { ResolvedScheme } from '../utils/themePreference';
+import { MusicToggleButton } from './BackgroundMusicPlayer';
 import { LanguageToggle } from './LanguageToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { EthiopianCrest, FloatingPetals, TibebBand } from './TibebOrnament';
@@ -15,9 +16,14 @@ interface EnvelopeIntroProps {
   lang: Language;
   copy: TranslationBundle['intro'];
   themeCopy: TranslationBundle['theme'];
+  musicCopy: TranslationBundle['music'];
   effectiveScheme: ResolvedScheme;
+  hasMusic: boolean;
+  musicPlaying: boolean;
   onChangeLang: (nextLang: Language) => void;
   onToggleTheme: () => void;
+  onToggleMusic: () => void;
+  onStartMusic: () => void;
   onOpened: () => void;
 }
 
@@ -110,9 +116,14 @@ export function EnvelopeIntro({
   lang,
   copy,
   themeCopy,
+  musicCopy,
   effectiveScheme,
+  hasMusic,
+  musicPlaying,
   onChangeLang,
   onToggleTheme,
+  onToggleMusic,
+  onStartMusic,
   onOpened,
 }: EnvelopeIntroProps) {
   const [unfolded, setUnfolded] = useState(false);
@@ -147,6 +158,12 @@ export function EnvelopeIntro({
 
       <div className="intro-top-controls">
         <div className="header-controls">
+          <MusicToggleButton
+            hasMusic={hasMusic}
+            playing={musicPlaying}
+            copy={musicCopy}
+            onToggle={onToggleMusic}
+          />
           <ThemeToggle
             effectiveScheme={effectiveScheme}
             copy={themeCopy}
@@ -220,7 +237,10 @@ export function EnvelopeIntro({
           aria-label={copy.flapAriaLabel}
           aria-expanded={unfolded}
           disabled={unfolded}
-          onClick={() => setUnfolded(true)}
+          onClick={() => {
+            setUnfolded(true);
+            onStartMusic();
+          }}
         >
           <span className="envelope-flap-triangle" aria-hidden="true" />
           <span className="envelope-wax-seal" aria-hidden="true">
