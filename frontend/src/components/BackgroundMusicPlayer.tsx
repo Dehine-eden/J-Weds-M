@@ -77,6 +77,7 @@ function buildYoutubeEmbedUrl(baseUrl: string, videoId: string): string {
   const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
   const query = new URLSearchParams({
     autoplay: '1',
+    mute: '0',
     loop: '1',
     playlist: videoId,
     playsinline: '1',
@@ -89,16 +90,31 @@ function buildYoutubeEmbedUrl(baseUrl: string, videoId: string): string {
 
 function postYoutubeCommand(
   iframe: HTMLIFrameElement | null,
-  func: 'playVideo' | 'pauseVideo',
-  origin: string
+  func: 'playVideo' | 'pauseVideo' | 'unMute' | 'setVolume',
+  origin: string,
+  args: Array<number | string> = []
 ): void {
   if (!iframe?.contentWindow || !origin) {
     return;
   }
   iframe.contentWindow.postMessage(
-    JSON.stringify({ event: 'command', func, args: [] }),
+    JSON.stringify({ event: 'command', func, args }),
     origin
   );
+}
+
+function syncYoutubePlaybackState(
+  iframe: HTMLIFrameElement | null,
+  origin: string,
+  playing: boolean
+): void {
+  if (playing) {
+    postYoutubeCommand(iframe, 'unMute', origin);
+    postYoutubeCommand(iframe, 'setVolume', origin, [75]);
+    postYoutubeCommand(iframe, 'playVideo', origin);
+    return;
+  }
+  postYoutubeCommand(iframe, 'pauseVideo', origin);
 }
 
 function useAudioElementSync(
@@ -134,7 +150,7 @@ function useYoutubeEmbedSync(
     if (!enabled || !started) {
       return;
     }
-    postYoutubeCommand(iframeRef.current, playing ? 'playVideo' : 'pauseVideo', origin);
+    syncYoutubePlaybackState(iframeRef.current, origin, playing);
   }, [iframeRef, enabled, started, playing, origin]);
 }
 // #endregion
@@ -142,7 +158,7 @@ function useYoutubeEmbedSync(
 // #region Music State Hook & Header Toggle Component
 export function useWeddingMusicState(config: EventDisplayConfig) {
   const [started, setStarted] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const hasMusic = Boolean(
     config.weddingMusicPath || (config.weddingYoutubeId && config.youtubeEmbedBaseUrl)
   );
@@ -150,7 +166,6 @@ export function useWeddingMusicState(config: EventDisplayConfig) {
   function start(): void {
     if (hasMusic && !started) {
       setStarted(true);
-      setPlaying(true);
     }
   }
 
@@ -159,8 +174,11 @@ export function useWeddingMusicState(config: EventDisplayConfig) {
       return;
     }
     if (!started) {
-      setStarted(true);
-      setPlaying(true);
+      const nextPlaying = !playing;
+      setPlaying(nextPlaying);
+      if (nextPlaying) {
+        setStarted(true);
+      }
       return;
     }
     setPlaying((prev) => !prev);
@@ -258,6 +276,7 @@ export function BackgroundMusicPlayer({
         height="112"
         tabIndex={-1}
         allow="autoplay; encrypted-media"
+        onLoad={() => syncYoutubePlaybackState(iframeRef.current, youtubeOrigin, playing)}
       />
     </div>
   );

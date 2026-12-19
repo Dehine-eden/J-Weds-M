@@ -205,10 +205,20 @@ export function EnvelopeIntro({
                 opening={opening}
                 slidePrompt={copy.slidePrompt}
                 openingPrompt={copy.opening}
-                onUnlock={() => setOpening(true)}
+                onUnlock={() => {
+                  onStartMusic();
+                  setOpening(true);
+                }}
               />
 
-              <button type="button" className="ghost-skip-btn" onClick={onOpened}>
+              <button
+                type="button"
+                className="ghost-skip-btn"
+                onClick={() => {
+                  onStartMusic();
+                  onOpened();
+                }}
+              >
                 {copy.skipIntro}
               </button>
             </div>
