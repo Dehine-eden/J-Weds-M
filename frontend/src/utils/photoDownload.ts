@@ -48,6 +48,20 @@ function buildJpegDownloadName(title: string, fallbackId: string): string {
   return trimmed;
 }
 
+const BLOB_REVOKE_DELAY_MS = 60_000;
+const MAX_CANVAS_EDGE = 4096;
+
+function isAppleMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  const ua = navigator.userAgent;
+  if (ua.includes('iPhone') || ua.includes('iPad') || ua.includes('iPod')) {
+    return true;
+  }
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
 function triggerAnchorDownload(href: string, fileName: string): void {
   const anchor = document.createElement('a');
   anchor.href = href;
@@ -56,6 +70,25 @@ function triggerAnchorDownload(href: string, fileName: string): void {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
+}
+
+async function tryIosPhotoShare(blob: Blob, fileName: string, title: string): Promise<'shared' | 'cancelled' | 'unsupported'> {
+  if (!isAppleMobileBrowser() || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+    return 'unsupported';
+  }
+  const shareFile = new File([blob], fileName, { type: 'image/jpeg' });
+  if (!navigator.canShare({ files: [shareFile] })) {
+    return 'unsupported';
+  }
+  try {
+    await navigator.share({ files: [shareFile], title });
+    return 'shared';
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return 'cancelled';
+    }
+    return 'unsupported';
+  }
 }
 
 function loadImageForCanvas(src: string): Promise<HTMLImageElement> {
@@ -76,9 +109,14 @@ function loadImageForCanvas(src: string): Promise<HTMLImageElement> {
 }
 
 function renderImageToJpegBlob(img: HTMLImageElement): Promise<Blob | null> {
+  const safeW = Math.max(1, img.naturalWidth);
+  const safeH = Math.max(1, img.naturalHeight);
+  const maxEdge = Math.max(safeW, safeH);
+  const scale = maxEdge > MAX_CANVAS_EDGE ? MAX_CANVAS_EDGE / maxEdge : 1;
+
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, img.naturalWidth);
-  canvas.height = Math.max(1, img.naturalHeight);
+  canvas.width = Math.max(1, Math.round(safeW * scale));
+  canvas.height = Math.max(1, Math.round(safeH * scale));
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return Promise.resolve(null);
@@ -91,9 +129,29 @@ function renderImageToJpegBlob(img: HTMLImageElement): Promise<Blob | null> {
   });
 }
 
+async function decodeDataUrlToBlob(dataUrl: string): Promise<Blob | null> {
+  try {
+    const response = await fetch(dataUrl);
+    return await response.blob();
+  } catch {
+    return null;
+  }
+}
+
+async function deliverJpegBlob(blob: Blob, jpgName: string, title: string): Promise<void> {
+  const shareOutcome = await tryIosPhotoShare(blob, jpgName, title);
+  if (shareOutcome === 'shared' || shareOutcome === 'cancelled') {
+    return;
+  }
+  const blobUrl = URL.createObjectURL(blob);
+  triggerAnchorDownload(blobUrl, jpgName);
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), BLOB_REVOKE_DELAY_MS);
+}
+
 /**
- * Converts a WebP/PNG gallery asset into a real JPEG file in-memory on download click,
- * keeping fast WebP delivery on the page while giving guests universal .jpg saves.
+ * Converts a WebP/PNG gallery asset into a real JPEG file in-memory on download click.
+ * Uses Apple's native Share Sheet ("Save Image" to Camera Roll) on iOS when available,
+ * falling back to standard .jpg file downloads with an iOS-safe object URL lifetime.
  */
 export async function downloadPhotoAsJpg(
   src: string,
@@ -102,6 +160,11 @@ export async function downloadPhotoAsJpg(
 ): Promise<void> {
   const jpgName = buildJpegDownloadName(title, fallbackId);
   if (src.startsWith('data:image/jpeg')) {
+    const dataBlob = await decodeDataUrlToBlob(src);
+    if (dataBlob) {
+      await deliverJpegBlob(dataBlob, jpgName, title);
+      return;
+    }
     triggerAnchorDownload(src, jpgName);
     return;
   }
@@ -113,9 +176,7 @@ export async function downloadPhotoAsJpg(
       triggerAnchorDownload(src, buildPhotoDownloadName(title, fallbackId, src));
       return;
     }
-    const blobUrl = URL.createObjectURL(jpegBlob);
-    triggerAnchorDownload(blobUrl, jpgName);
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    await deliverJpegBlob(jpegBlob, jpgName, title);
   } catch {
     triggerAnchorDownload(src, buildPhotoDownloadName(title, fallbackId, src));
   }

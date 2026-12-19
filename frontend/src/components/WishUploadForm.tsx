@@ -5,6 +5,7 @@ import {
   createMiniPreviewDataUrl,
   type LocalGuestSubmission,
 } from '../utils/localSubmissions';
+import { materializeMobilePhotoFile } from '../utils/mobileFileReader';
 import {
   fetchServerCapabilities,
   isUploadAbortError,
@@ -233,20 +234,6 @@ function validateWishBeforeSubmit(
   return null;
 }
 
-async function materializePickedFile(rawFile: File): Promise<File> {
-  try {
-    const buffer = await rawFile.arrayBuffer();
-    return new File([buffer], rawFile.name, {
-      type: resolveImageMime(rawFile),
-      lastModified: rawFile.lastModified,
-    });
-  } catch {
-    throw new Error(
-      `Could not read "${rawFile.name}" from your device storage. Save a local copy or re-select it.`
-    );
-  }
-}
-
 async function parsePickedPhotoBatch(
   picked: File[],
   existingCount: number,
@@ -261,17 +248,17 @@ async function parsePickedPhotoBatch(
   }
 
   try {
-    const items: SelectedPhotoItem[] = [];
-    for (const rawFile of picked) {
-      const bufferedFile = await materializePickedFile(rawFile);
-      items.push({
-        id: crypto.randomUUID(),
-        file: bufferedFile,
-        previewUrl: URL.createObjectURL(bufferedFile),
-        progress: 0,
-        status: 'queued',
-      });
-    }
+    // Start all reads synchronously in parallel before any await yields and lets Android revoke picker handles.
+    const bufferedFiles = await Promise.all(
+      picked.map((rawFile) => materializeMobilePhotoFile(rawFile, resolveImageMime(rawFile)))
+    );
+    const items: SelectedPhotoItem[] = bufferedFiles.map((bufferedFile) => ({
+      id: crypto.randomUUID(),
+      file: bufferedFile,
+      previewUrl: URL.createObjectURL(bufferedFile),
+      progress: 0,
+      status: 'queued',
+    }));
     return { items, error: null };
   } catch (err) {
     return {
@@ -294,7 +281,10 @@ async function parseReplacementPhoto(
     return { file: null, error: validationError };
   }
   try {
-    return { file: await materializePickedFile(replacement), error: null };
+    return {
+      file: await materializeMobilePhotoFile(replacement, resolveImageMime(replacement)),
+      error: null,
+    };
   } catch (err) {
     return {
       file: null,
