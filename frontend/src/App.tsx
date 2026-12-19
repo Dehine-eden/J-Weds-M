@@ -18,6 +18,7 @@ import {
   saveLanguagePreference,
   TRANSLATIONS,
   type Language,
+  type TranslationBundle,
 } from './i18n/translations';
 import {
   loadLocalSubmissions,
