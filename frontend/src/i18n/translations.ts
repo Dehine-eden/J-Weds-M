@@ -187,7 +187,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       skipIntro: 'Skip intro',
     },
     invitation: {
-      qrPill: 'Scanned at the Celebration · Welcome',
+      qrPill: 'Scanned with QR Code · Welcome',
       amharicBlessing: 'እንኳን የደስታችን ተካፋይ ሆናችሁ',
       eyebrow: 'Together With Our Beloved Ones',
       verse:
