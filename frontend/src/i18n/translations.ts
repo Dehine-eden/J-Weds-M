@@ -12,6 +12,7 @@ export interface ScheduleStepCopy {
 export interface TranslationBundle {
   nav: {
     invitation: string;
+    rsvp: string;
     schedule: string;
     gallery: string;
     guestbook: string;
@@ -57,6 +58,31 @@ export interface TranslationBundle {
     openMap: string;
     sharePhotosWishes: string;
     liveTodayBanner: string;
+  };
+  rsvp: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    attendingCountLead: string;
+    attendingCountTail: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    passcodeLabel: string;
+    passcodeHint: string;
+    attendanceLabel: string;
+    attendingYes: string;
+    attendingAfar: string;
+    partySizeLabel: string;
+    submitIdle: string;
+    submitBusy: string;
+    savedTitle: string;
+    savedYesTail: string;
+    savedAfarTail: string;
+    guestWord: string;
+    guestsWord: string;
+    updateBtn: string;
+    errEnterName: string;
+    errChooseStatus: string;
   };
   schedule: {
     eyebrow: string;
@@ -114,10 +140,6 @@ export interface TranslationBundle {
     confirmPhotosCountTail: string;
     uploadingBatchLead: string;
     uploadingBatchOf: string;
-    attendanceLabel: string;
-    attendanceOptional: string;
-    attendanceYes: string;
-    attendanceAfar: string;
     dropzoneTitle: string;
     dropzoneHint: string;
     dropzoneAddMore: string;
@@ -181,6 +203,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
   en: {
     nav: {
       invitation: 'Invitation',
+      rsvp: 'RSVP',
       schedule: 'Schedule',
       gallery: 'Photos',
       guestbook: 'Guestbook',
@@ -227,6 +250,31 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       openMap: 'Open Venue Map',
       sharePhotosWishes: 'Share Photos & Wishes',
       liveTodayBanner: 'Let us celebrate Happily Together Today · Share Your Photos Below!',
+    },
+    rsvp: {
+      eyebrow: 'Kindly Reply',
+      title: 'Will You Join Us?',
+      subtitle: 'Let us know ahead of time so we can welcome you and plan seating joyfully.',
+      attendingCountLead: 'Confirmed attending in person so far:',
+      attendingCountTail: 'guest(s)',
+      nameLabel: 'Your Name / Family Name',
+      namePlaceholder: 'e.g., Dawit & Family',
+      passcodeLabel: 'Event Passcode',
+      passcodeHint: 'Printed beneath the QR code on your invitation card.',
+      attendanceLabel: 'Your Attendance',
+      attendingYes: 'Attending in Person',
+      attendingAfar: 'Celebrating from Afar',
+      partySizeLabel: 'Number of Guests Attending',
+      submitIdle: 'Confirm RSVP',
+      submitBusy: 'Saving RSVP…',
+      savedTitle: 'Thank you for confirming!',
+      savedYesTail: 'is confirmed attending in person',
+      savedAfarTail: 'is celebrating with us from afar',
+      guestWord: 'guest',
+      guestsWord: 'guests',
+      updateBtn: 'Update RSVP',
+      errEnterName: 'Please enter your name before confirming.',
+      errChooseStatus: 'Please choose whether you are attending in person or from afar.',
     },
     schedule: {
       eyebrow: 'The Celebration',
@@ -310,10 +358,6 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       confirmPhotosCountTail: 'original photo(s) attached',
       uploadingBatchLead: 'Uploading photo',
       uploadingBatchOf: 'of',
-      attendanceLabel: 'Celebration Attendance',
-      attendanceOptional: 'Optional RSVP tag',
-      attendanceYes: 'Attending in Person',
-      attendanceAfar: 'Celebrating from Afar',
       dropzoneTitle: 'Tap to Choose or Drag & Drop Photos',
       dropzoneHint: 'Camera photos work best. If using Google Photos or OneDrive cloud items, download a local copy first if prompted.',
       dropzoneAddMore: 'Add more photos',
@@ -349,6 +393,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
   am: {
     nav: {
       invitation: 'ጥሪ',
+      rsvp: 'መገኘት',
       schedule: 'መርሐግብር',
       gallery: 'ፎቶዎች',
       guestbook: 'ምኞቶች',
@@ -395,6 +440,31 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       openMap: 'የቦታውን ካርታ ክፈት',
       sharePhotosWishes: 'ፎቶ እና ምኞት ያጋሩ',
       liveTodayBanner: 'ዛሬ አብረን በደስታ እያከበርን ነው · ፎቶዎችዎን ከታች ያጋሩ!',
+    },
+    rsvp: {
+      eyebrow: 'የመገኘት ማረጋገጫ',
+      title: 'በደስታችን ይካፈላሉ?',
+      subtitle: 'መገኘትዎን ቀድመው ቢያሳውቁን አቀባበላችንን በደስታ እናዘጋጃለን።',
+      attendingCountLead: 'እስካሁን በአካል እንደሚገኙ ያረጋገጡ እንግዶች፡',
+      attendingCountTail: 'ሰዎች',
+      nameLabel: 'ስምዎ / የቤተሰብ ስም',
+      namePlaceholder: 'ለምሳሌ፡ ዳዊት እና ቤተሰቡ',
+      passcodeLabel: 'የዝግጅቱ ሚስጥር ቁጥር',
+      passcodeHint: 'በጥሪው QR ኮድ ስር የተጻፈውን ቁጥር ያስገቡ።',
+      attendanceLabel: 'የመገኘት ሁኔታ',
+      attendingYes: 'በአካል እገኛለሁ',
+      attendingAfar: 'ከሩቅ በምርቃት እሳተፋለሁ',
+      partySizeLabel: 'የሚመጡት ሰዎች ብዛት',
+      submitIdle: 'መገኘቴን አረጋግጥ',
+      submitBusy: 'በማረጋገጥ ላይ…',
+      savedTitle: 'ስላሳወቁን እናመሰግናለን!',
+      savedYesTail: 'በአካል ለመገኘት አረጋግጠዋል',
+      savedAfarTail: 'ከሩቅ ሆነው ደስታችንን ይጋራሉ',
+      guestWord: 'ሰው',
+      guestsWord: 'ሰዎች',
+      updateBtn: 'መልሱን ቀይር',
+      errEnterName: 'እባክዎ ከማረጋገጥዎ በፊት ስምዎን ያስገቡ።',
+      errChooseStatus: 'እባክዎ በአካል እንደሚገኙ ወይም ከሩቅ እንደሚሳተፉ ይምረጡ።',
     },
     schedule: {
       eyebrow: 'የበዓሉ ዝርዝር',
@@ -478,10 +548,6 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       confirmPhotosCountTail: 'ዋና ፎቶ(ዎች) ተያይዘዋል',
       uploadingBatchLead: 'ፎቶ በመላክ ላይ',
       uploadingBatchOf: 'ከ',
-      attendanceLabel: 'የመገኘት ሁኔታ',
-      attendanceOptional: 'አማራጭ',
-      attendanceYes: 'በአካል እገኛለሁ',
-      attendanceAfar: 'ከሩቅ በምርቃት እሳተፋለሁ',
       dropzoneTitle: 'ፎቶዎችን ለመምረጥ ይንኩ ወይም እዚህ ይጎትቱ',
       dropzoneHint: 'በስልክዎ የተቀመጡ ፎቶዎች በፍጥነት ይላካሉ። ከክላውድ (Google Photos) ከሆነ መጀመሪያ ወደ ስልክ ያውርዱ።',
       dropzoneAddMore: 'ተጨማሪ ፎቶዎች ጨምር',

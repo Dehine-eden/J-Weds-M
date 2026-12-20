@@ -14,6 +14,16 @@ export interface TelegramSubmissionPayload {
   files: VerifiedR2File[];
 }
 
+export interface TelegramRsvpPayload {
+  rsvpId: string;
+  guestName: string;
+  attendance: Exclude<GuestAttendance, ''>;
+  partySize: number;
+  attendingTotalCount: number;
+  source: string;
+  isUpdate: boolean;
+}
+
 // Keep combined media group HTTP bodies safely below Telegram's 50 MB request cap.
 const MAX_MEDIA_GROUP_BYTES = 40 * 1024 * 1024;
 const MAX_MEDIA_GROUP_ITEMS = 10;
@@ -240,5 +250,39 @@ export async function dispatchWishToTelegram(
       await sendOriginalMediaGroup(config, r2Client, batch, caption);
     }
   }
+}
+
+/**
+ * Posts a dedicated RSVP update to Telegram along with the live total attending headcount.
+ */
+export async function dispatchRsvpToTelegram(
+  config: AppConfig,
+  payload: TelegramRsvpPayload
+): Promise<void> {
+  const safeName = escapeTelegramHtml(payload.guestName);
+  const safeSource = escapeTelegramHtml(payload.source || 'web');
+  const titleLine = payload.isUpdate ? '<b>Updated Wedding RSVP</b>' : '<b>New Wedding RSVP</b>';
+  const statusLine =
+    payload.attendance === 'attending'
+      ? `Attending in Person (${payload.partySize} guest${payload.partySize === 1 ? '' : 's'})`
+      : 'Celebrating from Afar';
+
+  const html = [
+    titleLine,
+    `<b>From:</b> ${safeName}`,
+    `<b>Status:</b> ${statusLine}`,
+    `<b>Total Attending in Person:</b> ${payload.attendingTotalCount}`,
+    `<b>Source via:</b> ${safeSource}`,
+  ].join('\n');
+
+  await postTelegramWithRetry(buildTelegramMethodUrl(config, 'sendMessage'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: config.telegramChatId,
+      text: html,
+      parse_mode: 'HTML',
+    }),
+  });
 }
 // #endregion

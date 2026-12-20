@@ -57,6 +57,30 @@ export interface PaginatedWishesResponse {
   totalCount: number;
   totalPages: number;
 }
+
+export interface RsvpSummaryResponse {
+  attendingGuestCount: number;
+  attendingPartyResponses: number;
+  afarResponses: number;
+}
+
+export interface RsvpSubmitPayload {
+  rsvpId?: string;
+  passcode: string;
+  honeypot: string;
+  guestName: string;
+  attendance: Exclude<GuestAttendance, ''>;
+  partySize: number;
+  source: string;
+}
+
+export interface RsvpSubmitResponse extends RsvpSummaryResponse {
+  ok: boolean;
+  rsvpId: string;
+  attendance: Exclude<GuestAttendance, ''>;
+  partySize: number;
+  error?: string;
+}
 // #endregion
 
 // #region API & Presigned R2 Upload Helpers
@@ -238,6 +262,36 @@ export async function submitWishRecord(
   const data = (await response.json()) as WishSubmitResponse;
   if (!response.ok || !data.ok) {
     throw new Error(data.error || 'Failed to deliver wish.');
+  }
+  return data;
+}
+
+export async function fetchRsvpSummary(apiBaseUrl: string): Promise<RsvpSummaryResponse> {
+  const response = await fetch(buildApiUrl(apiBaseUrl, '/api/rsvp/summary'));
+  if (!response.ok) {
+    throw new Error('Unable to load RSVP count.');
+  }
+  const data = (await response.json()) as Partial<RsvpSummaryResponse> & { ok: boolean };
+  return {
+    attendingGuestCount: typeof data.attendingGuestCount === 'number' ? data.attendingGuestCount : 0,
+    attendingPartyResponses:
+      typeof data.attendingPartyResponses === 'number' ? data.attendingPartyResponses : 0,
+    afarResponses: typeof data.afarResponses === 'number' ? data.afarResponses : 0,
+  };
+}
+
+export async function submitGuestRsvp(
+  apiBaseUrl: string,
+  payload: RsvpSubmitPayload
+): Promise<RsvpSubmitResponse> {
+  const response = await fetch(buildApiUrl(apiBaseUrl, '/api/rsvp'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = (await response.json()) as RsvpSubmitResponse;
+  if (!response.ok || !data.ok) {
+    throw new Error(data.error || 'Unable to confirm RSVP.');
   }
   return data;
 }

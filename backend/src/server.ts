@@ -9,7 +9,9 @@ import {
   countAttendingInPerson,
   createPresignedUploadBatch,
   createR2Client,
+  getAttendingSummary,
   listPaginatedPublicWishes,
+  saveRsvpRecord,
   saveWishBackupJson,
   uploadBufferToR2,
   verifyProxyUploadToken,
@@ -17,12 +19,17 @@ import {
   type PresignFileRequest,
   type VerifiedR2File,
 } from './r2Service.js';
-import { dispatchWishToTelegram, TelegramDispatchQueue } from './telegramService.js';
+import {
+  dispatchRsvpToTelegram,
+  dispatchWishToTelegram,
+  TelegramDispatchQueue,
+} from './telegramService.js';
 import {
   ALLOWED_IMAGE_MIMES,
   isValidSubmissionObjectKey,
   isValidUuid,
   sanitizeAttendance,
+  sanitizePartySize,
   sanitizeText,
   verifyPasscode,
 } from './validation.js';
@@ -55,6 +62,16 @@ interface CreateWishBody {
 interface WishesQuery {
   page?: string;
   limit?: string;
+}
+
+interface CreateRsvpBody {
+  rsvpId?: unknown;
+  passcode?: string;
+  honeypot?: string;
+  guestName?: unknown;
+  attendance?: unknown;
+  partySize?: unknown;
+  source?: unknown;
 }
 
 interface ProxyUploadQuery {
@@ -287,6 +304,72 @@ async function handleProxyUploadRoute(
   }
 }
 
+async function handleRsvpSummaryRoute(
+  ctx: RouteContext,
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  try {
+    const summary = await getAttendingSummary(ctx.r2Client, ctx.config.r2Bucket);
+    return reply.code(200).send({ ok: true, ...summary });
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ ok: false, error: 'Unable to load RSVP summary.' });
+  }
+}
+
+async function handleCreateRsvpRoute(
+  ctx: RouteContext,
+  request: FastifyRequest<{ Body: CreateRsvpBody }>,
+  reply: FastifyReply
+) {
+  const body = request.body ?? {};
+  if (rejectIfUnauthorized(body, ctx.config, reply)) {
+    return;
+  }
+
+  const guestName = sanitizeText(body.guestName, 80, false);
+  const attendance = sanitizeAttendance(body.attendance);
+  if (guestName.length === 0) {
+    return reply.code(400).send({ ok: false, error: 'Please enter your name for RSVP.' });
+  }
+  if (attendance !== 'attending' && attendance !== 'afar') {
+    return reply.code(400).send({ ok: false, error: 'Please choose whether you are attending.' });
+  }
+
+  const partySize = sanitizePartySize(body.partySize, attendance);
+  const source = sanitizeText(body.source, 32, false) || 'web';
+  const isUpdate = isValidUuid(body.rsvpId);
+  const rsvpId = isUpdate ? (body.rsvpId as string) : crypto.randomUUID();
+
+  try {
+    await saveRsvpRecord(ctx.r2Client, ctx.config.r2Bucket, {
+      rsvpId,
+      guestName,
+      attendance,
+      partySize,
+      source,
+      updatedAt: new Date().toISOString(),
+    });
+    const summary = await getAttendingSummary(ctx.r2Client, ctx.config.r2Bucket);
+    await ctx.telegramQueue.enqueue(() =>
+      dispatchRsvpToTelegram(ctx.config, {
+        rsvpId,
+        guestName,
+        attendance,
+        partySize,
+        attendingTotalCount: summary.attendingGuestCount,
+        source,
+        isUpdate,
+      })
+    );
+    return reply.code(200).send({ ok: true, rsvpId, attendance, partySize, ...summary });
+  } catch (err) {
+    request.log.error(err);
+    return reply.code(502).send({ ok: false, error: 'Unable to save RSVP. Please retry.' });
+  }
+}
+
 async function handleListWishesRoute(
   ctx: RouteContext,
   request: FastifyRequest<{ Querystring: WishesQuery }>,
@@ -342,6 +425,12 @@ async function buildServer() {
     maxFileSizeMb: Math.floor(config.maxFileSizeBytes / (1024 * 1024)),
   }));
 
+  app.get('/api/rsvp/summary', (req, reply) => handleRsvpSummaryRoute(ctx, req, reply));
+  app.post(
+    '/api/rsvp',
+    { config: { rateLimit: { max: 25, timeWindow: '15 minutes' } } },
+    (req: FastifyRequest<{ Body: CreateRsvpBody }>, reply) => handleCreateRsvpRoute(ctx, req, reply)
+  );
   app.get('/api/wishes', (req: FastifyRequest<{ Querystring: WishesQuery }>, reply) =>
     handleListWishesRoute(ctx, req, reply)
   );

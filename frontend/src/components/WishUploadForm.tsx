@@ -21,7 +21,6 @@ import {
   requestPresignedUploads,
   submitWishRecord,
   uploadFileWithProxyFallback,
-  type GuestAttendance,
   type ServerCapabilities,
 } from '../utils/uploadClient';
 import { LightboxDialog } from './LightboxDialog';
@@ -237,7 +236,6 @@ async function buildSubmittedSnapshot(
   id: string,
   guestName: string,
   wishMessage: string,
-  attendance: GuestAttendance,
   photos: SelectedPhotoItem[]
 ): Promise<LocalGuestSubmission> {
   const previews = await Promise.all(
@@ -250,7 +248,6 @@ async function buildSubmittedSnapshot(
     id,
     guestName,
     wishMessage,
-    attendance,
     createdAt: new Date().toISOString(),
     photos: previews,
   };
@@ -336,7 +333,6 @@ async function runWishUploadTransaction(params: {
   honeypot: string;
   guestName: string;
   wishMessage: string;
-  attendance: GuestAttendance;
   source: string;
   photos: SelectedPhotoItem[];
   signal: AbortSignal;
@@ -364,7 +360,6 @@ async function runWishUploadTransaction(params: {
         honeypot: params.honeypot,
         guestName: params.guestName,
         wishMessage: params.wishMessage,
-        attendance: params.attendance,
         source: params.source,
         files: uploadedRefs,
       },
@@ -374,7 +369,6 @@ async function runWishUploadTransaction(params: {
       res.submissionId ?? submissionId ?? crypto.randomUUID(),
       params.guestName,
       params.wishMessage,
-      params.attendance,
       params.photos
     );
     params.onSuccess(res.uploadedCount ?? uploadedRefs.length, snapshot);
@@ -456,50 +450,6 @@ function PhotoPreviewGrid({
         </li>
       ))}
     </ul>
-  );
-}
-
-function AttendanceRsvpField({
-  attendance,
-  copy,
-  disabled,
-  onChange,
-}: {
-  attendance: GuestAttendance;
-  copy: TranslationBundle['wishForm'];
-  disabled: boolean;
-  onChange: (next: GuestAttendance) => void;
-}) {
-  function toggleChoice(choice: 'attending' | 'afar'): void {
-    onChange(attendance === choice ? '' : choice);
-  }
-
-  return (
-    <div className="form-field">
-      <span className="rsvp-field-label">
-        {copy.attendanceLabel} <span className="field-hint">({copy.attendanceOptional})</span>
-      </span>
-      <div className="rsvp-pills-row" role="group" aria-label={copy.attendanceLabel}>
-        <button
-          type="button"
-          disabled={disabled}
-          aria-pressed={attendance === 'attending'}
-          className={attendance === 'attending' ? 'rsvp-pill is-selected' : 'rsvp-pill'}
-          onClick={() => toggleChoice('attending')}
-        >
-          {copy.attendanceYes}
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          aria-pressed={attendance === 'afar'}
-          className={attendance === 'afar' ? 'rsvp-pill is-selected' : 'rsvp-pill'}
-          onClick={() => toggleChoice('afar')}
-        >
-          {copy.attendanceAfar}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -691,7 +641,6 @@ interface WishFormBodyProps {
   guestName: string;
   passcode: string;
   wishMessage: string;
-  attendance: GuestAttendance;
   honeypot: string;
   photos: SelectedPhotoItem[];
   isConfirming: boolean;
@@ -702,7 +651,6 @@ interface WishFormBodyProps {
   onGuestNameChange: (val: string) => void;
   onPasscodeChange: (val: string) => void;
   onWishMessageChange: (val: string) => void;
-  onAttendanceChange: (val: GuestAttendance) => void;
   onHoneypotChange: (val: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onDropFiles: (files: FileList) => void;
@@ -800,13 +748,6 @@ function WishFormBody(props: WishFormBodyProps) {
           placeholder={props.copy.wishPlaceholder}
         />
       </div>
-
-      <AttendanceRsvpField
-        attendance={props.attendance}
-        copy={props.copy}
-        disabled={props.isSubmitting}
-        onChange={props.onAttendanceChange}
-      />
 
       <div className="form-field">
         <span className="rsvp-field-label">{props.copy.photoLabel}</span>
@@ -1100,7 +1041,6 @@ export function WishUploadForm({
   const [passcode, setPasscode] = useState(initialPasscode);
   const [forceShowPasscode, setForceShowPasscode] = useState(false);
   const [wishMessage, setWishMessage] = useState('');
-  const [attendance, setAttendance] = useState<GuestAttendance>('');
   const [honeypot, setHoneypot] = useState('');
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1139,7 +1079,6 @@ export function WishUploadForm({
   function resetFormForMore(): void {
     photoState.clearPhotos();
     setWishMessage('');
-    setAttendance('');
     setIsConfirming(false);
     setStatusBanner('');
     setSuccessInfo(null);
@@ -1178,7 +1117,6 @@ export function WishUploadForm({
       honeypot,
       guestName: guestName.trim(),
       wishMessage: wishMessage.trim(),
-      attendance,
       source,
       photos: photoState.photos,
       signal: controller.signal,
@@ -1244,7 +1182,6 @@ export function WishUploadForm({
           guestName={guestName}
           passcode={passcode}
           wishMessage={wishMessage}
-          attendance={attendance}
           honeypot={honeypot}
           photos={photoState.photos}
           isConfirming={isConfirming}
@@ -1263,10 +1200,6 @@ export function WishUploadForm({
           onWishMessageChange={(val) => {
             setIsConfirming(false);
             setWishMessage(val);
-          }}
-          onAttendanceChange={(val) => {
-            setIsConfirming(false);
-            setAttendance(val);
           }}
           onHoneypotChange={setHoneypot}
           onFileChange={photoState.handleFileChange}

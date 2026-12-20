@@ -45,6 +45,21 @@ export interface WishBackupRecord {
   files: VerifiedR2File[];
 }
 
+export interface RsvpBackupRecord {
+  rsvpId: string;
+  guestName: string;
+  attendance: Exclude<GuestAttendance, ''>;
+  partySize: number;
+  source: string;
+  updatedAt: string;
+}
+
+export interface AttendingSummary {
+  attendingGuestCount: number;
+  attendingPartyResponses: number;
+  afarResponses: number;
+}
+
 export interface PublicWishEntry {
   submissionId: string;
   guestName: string;
@@ -373,21 +388,134 @@ export async function listPaginatedPublicWishes(
   return { items, page, limit, totalCount, totalPages };
 }
 
-/**
- * Computes the running count of guests who selected "Attending in Person" across all
- * persisted wish backup records, leveraging the immutable wishEntryCache for speed.
- */
-export async function countAttendingInPerson(client: S3Client, bucket: string): Promise<number> {
-  const sortedKeys = await getSortedWishKeys(client, bucket);
-  const loaded = await Promise.all(
-    sortedKeys.map((key) => readSinglePublicWish(client, bucket, key))
+let cachedRsvpKeys: { expiresAt: number; keys: string[] } | null = null;
+const rsvpEntryCache = new Map<string, RsvpBackupRecord>();
+
+async function readSingleRsvp(
+  client: S3Client,
+  bucket: string,
+  key: string
+): Promise<RsvpBackupRecord | null> {
+  const cached = rsvpEntryCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  try {
+    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!res.Body) {
+      return null;
+    }
+    const parsed = JSON.parse(await res.Body.transformToString()) as Partial<RsvpBackupRecord>;
+    if (!parsed.rsvpId || !parsed.guestName || (parsed.attendance !== 'attending' && parsed.attendance !== 'afar')) {
+      return null;
+    }
+    const record: RsvpBackupRecord = {
+      rsvpId: parsed.rsvpId,
+      guestName: parsed.guestName,
+      attendance: parsed.attendance,
+      partySize: parsed.attendance === 'attending' ? Math.max(1, Math.min(10, Number(parsed.partySize) || 1)) : 0,
+      source: typeof parsed.source === 'string' ? parsed.source : 'web',
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    };
+    if (rsvpEntryCache.size >= MAX_ENTRY_CACHE_SIZE) {
+      rsvpEntryCache.clear();
+    }
+    rsvpEntryCache.set(key, record);
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+async function getAllRsvpKeys(client: S3Client, bucket: string): Promise<string[]> {
+  if (cachedRsvpKeys && Date.now() < cachedRsvpKeys.expiresAt) {
+    return cachedRsvpKeys.keys;
+  }
+  const listRes = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: 'rsvps/',
+      MaxKeys: 1000,
+    })
   );
-  let attendingCount = 0;
-  for (const item of loaded) {
-    if (item?.attendance === 'attending') {
-      attendingCount += 1;
+  const keys = (listRes.Contents ?? [])
+    .filter((obj) => typeof obj.Key === 'string' && obj.Key.endsWith('.json'))
+    .map((obj) => obj.Key as string);
+  cachedRsvpKeys = { expiresAt: Date.now() + WISH_CACHE_TTL_MS, keys };
+  return keys;
+}
+
+/**
+ * Persists or updates a standalone RSVP record in B2 without adding entries to the wish guestbook.
+ */
+export async function saveRsvpRecord(
+  client: S3Client,
+  bucket: string,
+  record: RsvpBackupRecord
+): Promise<void> {
+  const key = `rsvps/${record.rsvpId}.json`;
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: JSON.stringify(record, null, 2),
+      ContentType: 'application/json',
+    })
+  );
+  rsvpEntryCache.set(key, record);
+  cachedRsvpKeys = null;
+}
+
+/**
+ * Summarizes live wedding headcount across standalone RSVP records (weighted by partySize)
+ * plus any legacy wish records that carried an attendance selection.
+ */
+export async function getAttendingSummary(
+  client: S3Client,
+  bucket: string
+): Promise<AttendingSummary> {
+  const [rsvpKeys, wishKeys] = await Promise.all([
+    getAllRsvpKeys(client, bucket),
+    getSortedWishKeys(client, bucket),
+  ]);
+  const [rsvps, wishes] = await Promise.all([
+    Promise.all(rsvpKeys.map((key) => readSingleRsvp(client, bucket, key))),
+    Promise.all(wishKeys.map((key) => readSinglePublicWish(client, bucket, key))),
+  ]);
+
+  let attendingGuestCount = 0;
+  let attendingPartyResponses = 0;
+  let afarResponses = 0;
+
+  for (const rsvp of rsvps) {
+    if (!rsvp) {
+      continue;
+    }
+    if (rsvp.attendance === 'attending') {
+      attendingGuestCount += rsvp.partySize;
+      attendingPartyResponses += 1;
+    } else if (rsvp.attendance === 'afar') {
+      afarResponses += 1;
     }
   }
-  return attendingCount;
+
+  for (const wish of wishes) {
+    if (wish?.attendance === 'attending') {
+      attendingGuestCount += 1;
+      attendingPartyResponses += 1;
+    } else if (wish?.attendance === 'afar') {
+      afarResponses += 1;
+    }
+  }
+
+  return { attendingGuestCount, attendingPartyResponses, afarResponses };
+}
+
+/**
+ * Returns the combined attending-in-person headcount across RSVPs and legacy wishes.
+ */
+export async function countAttendingInPerson(client: S3Client, bucket: string): Promise<number> {
+  const summary = await getAttendingSummary(client, bucket);
+  return summary.attendingGuestCount;
 }
 // #endregion

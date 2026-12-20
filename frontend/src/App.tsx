@@ -9,6 +9,7 @@ import { GuestbookSection } from './components/GuestbookSection';
 import { InvitationCard } from './components/InvitationCard';
 import { LanguageToggle } from './components/LanguageToggle';
 import { PhotoGallery } from './components/PhotoGallery';
+import { RsvpSection } from './components/RsvpSection';
 import { ScheduleSection } from './components/ScheduleSection';
 import { ThemeToggle } from './components/ThemeToggle';
 import { WishUploadForm } from './components/WishUploadForm';
@@ -56,6 +57,7 @@ function StickyHeaderNav({
 }) {
   const links = [
     { id: 'invitation', label: navCopy.invitation, isCta: false },
+    { id: 'rsvp', label: navCopy.rsvp, isCta: false },
     { id: 'schedule', label: navCopy.schedule, isCta: false },
     { id: 'gallery', label: navCopy.gallery, isCta: false },
     { id: 'guestbook', label: navCopy.guestbook, isCta: false },
@@ -100,6 +102,7 @@ export function App() {
   useScrollReveal(!introOpen);
   const activeSection = useActiveNavSection(!introOpen, [
     'invitation',
+    'rsvp',
     'schedule',
     'gallery',
     'wishes',
@@ -220,6 +223,13 @@ export function App() {
               isQrArrival={isQrArrival}
               lang={lang}
               copy={copy.invitation}
+            />
+            <RsvpSection
+              apiBaseUrl={config.apiBaseUrl}
+              defaultPasscodeRequired={config.requirePasscode}
+              initialPasscode={launchParams.code}
+              source={launchParams.source}
+              copy={copy.rsvp}
             />
             <ScheduleSection config={config} lang={lang} copy={copy.schedule} />
             <PhotoGallery items={galleryManifest.items} lang={lang} copy={copy.gallery} />

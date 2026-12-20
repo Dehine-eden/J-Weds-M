@@ -76,6 +76,20 @@ export function sanitizeAttendance(raw: unknown): GuestAttendance {
 }
 
 /**
+ * Clamps RSVP party size to 1..10 when attending in person, or 0 otherwise.
+ */
+export function sanitizePartySize(raw: unknown, attendance: GuestAttendance): number {
+  if (attendance !== 'attending') {
+    return 0;
+  }
+  const parsed = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return 1;
+  }
+  return Math.min(10, Math.floor(parsed));
+}
+
+/**
  * Escapes HTML special characters for Telegram HTML parse_mode without regex.
  */
 export function escapeTelegramHtml(input: string): string {
