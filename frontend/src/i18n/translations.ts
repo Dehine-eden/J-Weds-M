@@ -63,8 +63,6 @@ export interface TranslationBundle {
     eyebrow: string;
     title: string;
     subtitle: string;
-    attendingCountLead: string;
-    attendingCountTail: string;
     nameLabel: string;
     namePlaceholder: string;
     passcodeLabel: string;
@@ -76,11 +74,15 @@ export interface TranslationBundle {
     submitIdle: string;
     submitBusy: string;
     savedTitle: string;
+    savedBadge: string;
+    savedUniqueNote: string;
+    savedDuplicateMergedNote: string;
     savedYesTail: string;
     savedAfarTail: string;
     guestWord: string;
     guestsWord: string;
     updateBtn: string;
+    cancelEditBtn: string;
     errEnterName: string;
     errChooseStatus: string;
   };
@@ -235,8 +237,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
     },
     invitation: {
       qrPill: 'Scanned with QR Code · Welcome',
-      amharicBlessing: 'እንኳን የደስታችን ተካፋይ ሆናችሁ',
-      eyebrow: 'Together With Our Beloved Ones',
+      amharicBlessing: 'Thank you for being here with us.',
+      eyebrow: 'We are happy you are with us on our joyous day.',
       verse:
         'Joyfully invite you to share in our love, laughter, and timeless memories as we begin our next chapter together with God.',
       dateTimeLabel: 'Date & Time',
@@ -252,13 +254,11 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       liveTodayBanner: 'Let us celebrate Happily Together Today · Share Your Photos Below!',
     },
     rsvp: {
-      eyebrow: 'Kindly Reply',
+      eyebrow: 'RSVP · Kindly Reply',
       title: 'Will You Join Us?',
       subtitle: 'Let us know ahead of time so we can welcome you and plan seating joyfully.',
-      attendingCountLead: 'Confirmed attending in person so far:',
-      attendingCountTail: 'guest(s)',
       nameLabel: 'Your Name / Family Name',
-      namePlaceholder: 'e.g., Dawit & Family',
+      namePlaceholder: 'e.g., Salem & Family',
       passcodeLabel: 'Event Passcode',
       passcodeHint: 'Printed beneath the QR code on your invitation card.',
       attendanceLabel: 'Your Attendance',
@@ -267,12 +267,18 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       partySizeLabel: 'Number of Guests Attending',
       submitIdle: 'Confirm RSVP',
       submitBusy: 'Saving RSVP…',
-      savedTitle: 'Thank you for confirming!',
+      savedTitle: 'Your RSVP Is Already Confirmed',
+      savedBadge: 'Confirmed · Single Entry Recorded',
+      savedUniqueNote:
+        'Only one RSVP is kept per guest or family so there are no duplicate confirmations.',
+      savedDuplicateMergedNote:
+        'An earlier confirmation for this guest or family was found and updated without creating a duplicate.',
       savedYesTail: 'is confirmed attending in person',
       savedAfarTail: 'is celebrating with us from afar',
       guestWord: 'guest',
       guestsWord: 'guests',
-      updateBtn: 'Update RSVP',
+      updateBtn: 'Change My RSVP',
+      cancelEditBtn: 'Keep Confirmed RSVP',
       errEnterName: 'Please enter your name before confirming.',
       errChooseStatus: 'Please choose whether you are attending in person or from afar.',
     },
@@ -425,8 +431,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
     },
     invitation: {
       qrPill: 'በQR ኮድ የገቡ እንግዳ · እንኳን ደህና መጡ',
-      amharicBlessing: 'እንኳን የደስታችን ተካፋይ ሆናችሁ',
-      eyebrow: 'ከቤተሰቦቻቸው ጋር በመሆን',
+      amharicBlessing: 'ከእኛ ጋር ስለተገኛችሁ እናመሰግናለን።',
+      eyebrow: 'በዚህ የደስታ ቀናችን ከእኛ ጋር በመሆናችሁ ደስ ብሎናል።',
       verse:
         'ከእግዚአብሔር ጋር አዲሱን የጋራ ሕይወት ምዕራፋቸውን ሲጀምሩ በፍቅራቸው፣ በደስታቸው እና በማይረሱ ትዝታዎች አብረዋቸው እንዲካፈሉ በደስታ ይጋብዙዎታል።',
       dateTimeLabel: 'ቀን እና ሰዓት',
@@ -445,10 +451,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       eyebrow: 'የመገኘት ማረጋገጫ',
       title: 'በደስታችን ይካፈላሉ?',
       subtitle: 'መገኘትዎን ቀድመው ቢያሳውቁን አቀባበላችንን በደስታ እናዘጋጃለን።',
-      attendingCountLead: 'እስካሁን በአካል እንደሚገኙ ያረጋገጡ እንግዶች፡',
-      attendingCountTail: 'ሰዎች',
       nameLabel: 'ስምዎ / የቤተሰብ ስም',
-      namePlaceholder: 'ለምሳሌ፡ ዳዊት እና ቤተሰቡ',
+      namePlaceholder: 'ለምሳሌ፡ ሳሌም እና ቤተሰቧ',
       passcodeLabel: 'የዝግጅቱ ሚስጥር ቁጥር',
       passcodeHint: 'በጥሪው QR ኮድ ስር የተጻፈውን ቁጥር ያስገቡ።',
       attendanceLabel: 'የመገኘት ሁኔታ',
@@ -457,12 +461,18 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       partySizeLabel: 'የሚመጡት ሰዎች ብዛት',
       submitIdle: 'መገኘቴን አረጋግጥ',
       submitBusy: 'በማረጋገጥ ላይ…',
-      savedTitle: 'ስላሳወቁን እናመሰግናለን!',
+      savedTitle: 'የመገኘት ማረጋገጫዎ ቀድሞ ተመዝግቧል',
+      savedBadge: 'ተረጋግጧል · አንድ ምዝገባ ብቻ ተይዟል',
+      savedUniqueNote:
+        'ተደጋጋሚ ምዝገባ እንዳይኖር በእያንዳንዱ እንግዳ ወይም ቤተሰብ ስም አንድ ማረጋገጫ ብቻ ይያዛል።',
+      savedDuplicateMergedNote:
+        'በዚህ ስም ቀድሞ የተመዘገበው ማረጋገጫ ተገኝቶ ያለ ድጋሚ ምዝገባ ታድሷል።',
       savedYesTail: 'በአካል ለመገኘት አረጋግጠዋል',
       savedAfarTail: 'ከሩቅ ሆነው ደስታችንን ይጋራሉ',
       guestWord: 'ሰው',
       guestsWord: 'ሰዎች',
       updateBtn: 'መልሱን ቀይር',
+      cancelEditBtn: 'የተመዘገበውን መልስ አቆይ',
       errEnterName: 'እባክዎ ከማረጋገጥዎ በፊት ስምዎን ያስገቡ።',
       errChooseStatus: 'እባክዎ በአካል እንደሚገኙ ወይም ከሩቅ እንደሚሳተፉ ይምረጡ።',
     },

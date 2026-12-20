@@ -445,6 +445,40 @@ async function getAllRsvpKeys(client: S3Client, bucket: string): Promise<string[
   return keys;
 }
 
+export function normalizeGuestRsvpKey(name: string): string {
+  return name.trim().toLowerCase().split(' ').filter(Boolean).join(' ');
+}
+
+/**
+ * Looks up an existing RSVP record by UUID so repeated edits update in place.
+ */
+export async function readRsvpById(
+  client: S3Client,
+  bucket: string,
+  rsvpId: string
+): Promise<RsvpBackupRecord | null> {
+  return readSingleRsvp(client, bucket, `rsvps/${rsvpId}.json`);
+}
+
+/**
+ * Finds an existing RSVP matching a normalized guest or family name to prevent duplicates.
+ */
+export async function findExistingRsvpByGuestName(
+  client: S3Client,
+  bucket: string,
+  guestName: string
+): Promise<RsvpBackupRecord | null> {
+  const targetKey = normalizeGuestRsvpKey(guestName);
+  if (!targetKey) {
+    return null;
+  }
+  const rsvpKeys = await getAllRsvpKeys(client, bucket);
+  const records = await Promise.all(
+    rsvpKeys.map((key) => readSingleRsvp(client, bucket, key))
+  );
+  return records.find((item) => item && normalizeGuestRsvpKey(item.guestName) === targetKey) ?? null;
+}
+
 /**
  * Persists or updates a standalone RSVP record in B2 without adding entries to the wish guestbook.
  */

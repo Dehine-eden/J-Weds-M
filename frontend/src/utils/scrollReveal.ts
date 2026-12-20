@@ -19,9 +19,22 @@ function handleRevealEntries(
   }
 }
 
+function observePendingRevealTargets(
+  observer: IntersectionObserver,
+  observed: WeakSet<HTMLElement>
+): void {
+  const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
+  for (const target of targets) {
+    if (!observed.has(target) && target.getAttribute('data-visible') !== 'true') {
+      observed.add(target);
+      observer.observe(target);
+    }
+  }
+}
+
 /**
- * Observes [data-reveal] sections and marks them visible as the guest scrolls
- * through the invitation, timeline, gallery, and guestbook.
+ * Observes [data-reveal] sections (including dynamically mounted or HMR-replaced nodes)
+ * and marks them visible as the guest scrolls through the invitation.
  */
 export function useScrollReveal(active: boolean): void {
   useEffect(() => {
@@ -29,27 +42,27 @@ export function useScrollReveal(active: boolean): void {
       return;
     }
 
-    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
-    if (targets.length === 0) {
-      return;
-    }
-
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced || typeof IntersectionObserver === 'undefined') {
-      revealImmediately(targets);
+      revealImmediately(Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]')));
       return;
     }
 
+    const observed = new WeakSet<HTMLElement>();
     const observer = new IntersectionObserver(
       (entries) => handleRevealEntries(entries, observer),
-      { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
+      { threshold: 0.02, rootMargin: '0px 0px -12px 0px' }
     );
 
-    for (const target of targets) {
-      observer.observe(target);
-    }
+    observePendingRevealTargets(observer, observed);
+
+    const domObserver = new MutationObserver(() => {
+      observePendingRevealTargets(observer, observed);
+    });
+    domObserver.observe(document.body, { childList: true, subtree: true });
 
     return () => {
+      domObserver.disconnect();
       observer.disconnect();
     };
   }, [active]);

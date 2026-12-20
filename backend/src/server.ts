@@ -9,8 +9,10 @@ import {
   countAttendingInPerson,
   createPresignedUploadBatch,
   createR2Client,
+  findExistingRsvpByGuestName,
   getAttendingSummary,
   listPaginatedPublicWishes,
+  readRsvpById,
   saveRsvpRecord,
   saveWishBackupJson,
   uploadBufferToR2,
@@ -304,18 +306,26 @@ async function handleProxyUploadRoute(
   }
 }
 
-async function handleRsvpSummaryRoute(
+async function resolveTargetRsvpRecord(
   ctx: RouteContext,
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
-  try {
-    const summary = await getAttendingSummary(ctx.r2Client, ctx.config.r2Bucket);
-    return reply.code(200).send({ ok: true, ...summary });
-  } catch (err) {
-    request.log.error(err);
-    return reply.code(502).send({ ok: false, error: 'Unable to load RSVP summary.' });
+  requestedRsvpId: unknown,
+  guestName: string
+): Promise<{ rsvpId: string; isUpdate: boolean }> {
+  if (isValidUuid(requestedRsvpId)) {
+    const existingById = await readRsvpById(ctx.r2Client, ctx.config.r2Bucket, requestedRsvpId);
+    if (existingById) {
+      return { rsvpId: existingById.rsvpId, isUpdate: true };
+    }
   }
+  const existingByName = await findExistingRsvpByGuestName(
+    ctx.r2Client,
+    ctx.config.r2Bucket,
+    guestName
+  );
+  if (existingByName) {
+    return { rsvpId: existingByName.rsvpId, isUpdate: true };
+  }
+  return { rsvpId: crypto.randomUUID(), isUpdate: false };
 }
 
 async function handleCreateRsvpRoute(
@@ -339,10 +349,9 @@ async function handleCreateRsvpRoute(
 
   const partySize = sanitizePartySize(body.partySize, attendance);
   const source = sanitizeText(body.source, 32, false) || 'web';
-  const isUpdate = isValidUuid(body.rsvpId);
-  const rsvpId = isUpdate ? (body.rsvpId as string) : crypto.randomUUID();
 
   try {
+    const { rsvpId, isUpdate } = await resolveTargetRsvpRecord(ctx, body.rsvpId, guestName);
     await saveRsvpRecord(ctx.r2Client, ctx.config.r2Bucket, {
       rsvpId,
       guestName,
@@ -363,7 +372,9 @@ async function handleCreateRsvpRoute(
         isUpdate,
       })
     );
-    return reply.code(200).send({ ok: true, rsvpId, attendance, partySize, ...summary });
+    return reply
+      .code(200)
+      .send({ ok: true, rsvpId, attendance, partySize, alreadyConfirmed: isUpdate });
   } catch (err) {
     request.log.error(err);
     return reply.code(502).send({ ok: false, error: 'Unable to save RSVP. Please retry.' });
@@ -425,7 +436,6 @@ async function buildServer() {
     maxFileSizeMb: Math.floor(config.maxFileSizeBytes / (1024 * 1024)),
   }));
 
-  app.get('/api/rsvp/summary', (req, reply) => handleRsvpSummaryRoute(ctx, req, reply));
   app.post(
     '/api/rsvp',
     { config: { rateLimit: { max: 25, timeWindow: '15 minutes' } } },

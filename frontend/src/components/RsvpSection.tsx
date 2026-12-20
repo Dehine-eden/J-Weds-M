@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { TranslationBundle } from '../i18n/translations';
 import {
-  fetchRsvpSummary,
   fetchServerCapabilities,
   submitGuestRsvp,
   type GuestAttendance,
@@ -14,6 +13,7 @@ interface SavedDeviceRsvp {
   guestName: string;
   attendance: Exclude<GuestAttendance, ''>;
   partySize: number;
+  mergedExisting?: boolean;
 }
 
 interface RsvpSectionProps {
@@ -88,7 +88,7 @@ async function runRsvpSubmission(params: {
   attendance: Exclude<GuestAttendance, ''>;
   partySize: number;
   source: string;
-  onSuccess: (saved: SavedDeviceRsvp, totalHeadcount: number) => void;
+  onSuccess: (saved: SavedDeviceRsvp) => void;
   onError: (message: string, needsPasscode: boolean) => void;
 }): Promise<void> {
   try {
@@ -106,9 +106,10 @@ async function runRsvpSubmission(params: {
       guestName: params.guestName,
       attendance: res.attendance,
       partySize: res.partySize,
+      mergedExisting: Boolean(res.alreadyConfirmed) && !params.rsvpId,
     };
     saveDeviceRsvp(nextSaved);
-    params.onSuccess(nextSaved, res.attendingGuestCount);
+    params.onSuccess(nextSaved);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unable to confirm RSVP.';
     params.onError(msg, msg.toLowerCase().includes('passcode'));
@@ -160,8 +161,12 @@ function RsvpConfirmedCard({
 }) {
   return (
     <div className="rsvp-saved-panel" role="status" aria-live="polite">
+      <span className="rsvp-confirmed-pill">{copy.savedBadge}</span>
       <h3>{copy.savedTitle}</h3>
-      <p>{formatSavedRsvpLine(saved, copy)}</p>
+      <p className="rsvp-saved-summary">{formatSavedRsvpLine(saved, copy)}</p>
+      <p className="rsvp-saved-note">
+        {saved.mergedExisting ? copy.savedDuplicateMergedNote : copy.savedUniqueNote}
+      </p>
       <button type="button" className="btn-secondary" onClick={onEdit}>
         {copy.updateBtn}
       </button>
@@ -174,6 +179,7 @@ interface RsvpFormBodyProps {
   guestName: string;
   passcode: string;
   showPasscodeField: boolean;
+  hasSavedRsvp: boolean;
   attendance: GuestAttendance;
   partySize: number;
   honeypot: string;
@@ -184,6 +190,7 @@ interface RsvpFormBodyProps {
   onAttendanceChange: (val: GuestAttendance) => void;
   onPartySizeChange: (val: number) => void;
   onHoneypotChange: (val: string) => void;
+  onCancelEdit: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
@@ -283,9 +290,21 @@ function RsvpFormBody(props: RsvpFormBodyProps) {
         {props.errorBanner}
       </div>
 
-      <button type="submit" className="btn-primary submit-wish-btn" disabled={props.submitting}>
-        {props.submitting ? props.copy.submitBusy : props.copy.submitIdle}
-      </button>
+      <div className="rsvp-form-actions">
+        <button type="submit" className="btn-primary submit-wish-btn" disabled={props.submitting}>
+          {props.submitting ? props.copy.submitBusy : props.copy.submitIdle}
+        </button>
+        {props.hasSavedRsvp && (
+          <button
+            type="button"
+            className="ghost-skip-btn"
+            disabled={props.submitting}
+            onClick={props.onCancelEdit}
+          >
+            {props.copy.cancelEditBtn}
+          </button>
+        )}
+      </div>
     </form>
   );
 }
@@ -302,7 +321,6 @@ export function RsvpSection({
   const headingId = useId();
   const [savedRsvp, setSavedRsvp] = useState<SavedDeviceRsvp | null>(() => loadSavedDeviceRsvp());
   const [editing, setEditing] = useState(() => loadSavedDeviceRsvp() === null);
-  const [attendingTotal, setAttendingTotal] = useState<number | null>(null);
   const [passcodeRequired, setPasscodeRequired] = useState(defaultPasscodeRequired);
   const [forceShowPasscode, setForceShowPasscode] = useState(false);
 
@@ -315,11 +333,6 @@ export function RsvpSection({
   const [errorBanner, setErrorBanner] = useState('');
 
   useEffect(() => {
-    fetchRsvpSummary(apiBaseUrl)
-      .then((res) => setAttendingTotal(res.attendingGuestCount))
-      .catch(() => {
-        // Ignore when offline
-      });
     fetchServerCapabilities(apiBaseUrl)
       .then((caps) => setPasscodeRequired(caps.passcodeRequired))
       .catch(() => {
@@ -347,9 +360,8 @@ export function RsvpSection({
       attendance,
       partySize,
       source,
-      onSuccess: (saved, total) => {
+      onSuccess: (saved) => {
         setSavedRsvp(saved);
-        setAttendingTotal(total);
         setEditing(false);
       },
       onError: (msg, needsPasscode) => {
@@ -377,11 +389,6 @@ export function RsvpSection({
           {copy.title}
         </h2>
         <p className="section-subtitle">{copy.subtitle}</p>
-        {attendingTotal !== null && (
-          <p className="rsvp-headcount-pill">
-            {copy.attendingCountLead} <strong>{attendingTotal}</strong> {copy.attendingCountTail}
-          </p>
-        )}
       </div>
 
       <div className="rsvp-card-wrap">
@@ -393,6 +400,7 @@ export function RsvpSection({
             guestName={guestName}
             passcode={passcode}
             showPasscodeField={showPasscodeField}
+            hasSavedRsvp={savedRsvp !== null}
             attendance={attendance}
             partySize={partySize}
             honeypot={honeypot}
@@ -403,6 +411,10 @@ export function RsvpSection({
             onAttendanceChange={setAttendance}
             onPartySizeChange={setPartySize}
             onHoneypotChange={setHoneypot}
+            onCancelEdit={() => {
+              setErrorBanner('');
+              setEditing(false);
+            }}
             onSubmit={(e) => void handleSubmit(e)}
           />
         )}

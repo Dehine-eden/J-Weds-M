@@ -41,6 +41,49 @@ interface InvitationCardProps {
 }
 // #endregion
 
+// #region Venue Map Embed Subcomponent
+function VenueMapEmbed({
+  embedUrl,
+  mapUrl,
+  openMapLabel,
+  venueName,
+  venueAddress,
+}: {
+  embedUrl: string;
+  mapUrl: string;
+  openMapLabel: string;
+  venueName: string;
+  venueAddress: string;
+}) {
+  if (!embedUrl) {
+    return null;
+  }
+  return (
+    <div className="venue-map-embed-wrap">
+      <iframe
+        src={embedUrl}
+        title={`${venueName} — ${venueAddress}`}
+        className="venue-map-embed-frame"
+        loading="lazy"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      {mapUrl && (
+        <a
+          href={mapUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="venue-map-overlay-btn"
+        >
+          {openMapLabel}
+          <span aria-hidden="true">↗</span>
+        </a>
+      )}
+    </div>
+  );
+}
+// #endregion
+
 // #region Invitation Card Component
 export function InvitationCard({
   config,
@@ -94,7 +137,7 @@ export function InvitationCard({
           <div className="invite-crest-ornament" aria-hidden="true">
             <EthiopianCrest />
           </div>
-          <p className="invite-amharic-blessing" lang="am">
+          <p className="invite-amharic-blessing" lang={lang}>
             {copy.amharicBlessing}
           </p>
           <p className="eyebrow-label">{copy.eyebrow}</p>
@@ -166,7 +209,7 @@ export function InvitationCard({
                 {copy.addToCalendar}
               </button>
             )}
-            {config.venueMapUrl && (
+            {!config.venueMapEmbedUrl && config.venueMapUrl && (
               <a
                 href={config.venueMapUrl}
                 target="_blank"
@@ -182,6 +225,14 @@ export function InvitationCard({
           </div>
         </div>
       </div>
+
+      <VenueMapEmbed
+        embedUrl={config.venueMapEmbedUrl}
+        mapUrl={config.venueMapUrl}
+        openMapLabel={copy.openMap}
+        venueName={venueName}
+        venueAddress={venueAddress}
+      />
     </section>
   );
 }
