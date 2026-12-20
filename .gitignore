@@ -1,8 +1,6 @@
 # Environment & secrets
 Backend/.env
 Frontend/.env
-.env
-.env.*
 !.env.example
 
 # Dependencies
@@ -26,3 +24,4 @@ scripts/raw-photos/
 # OS & editor files
 .DS_Store
 Thumbs.db
+config.bat
